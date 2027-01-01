@@ -143,7 +143,7 @@ export function makeAnimator(T, character) {
     const rate = Math.atan2(Math.sin(diff), Math.cos(diff)) / Math.max(0.001, dt);
     if (Math.abs(rate) > 1.2 && pivot >= 1) pivot = 0;
     pivot = Math.min(1, pivot + dt * 2.7);
-    bank += (clamp(rate / 5, -1, 1) * g - bank) * k;
+    bank += (clamp(rate * speed / 14, -1, 1) * g * (1 - airBlend) - bank) * k;
     const lean = bank * sample(clips.turn, pivot, 0),
       lead = bank * sample(clips.turn, pivot, 1);
     function channel(j) {
@@ -159,9 +159,15 @@ export function makeAnimator(T, character) {
     recovery = Math.min(1, recovery + dt * 1.9);
     const pitch = clamp(channel(3) * 0.65 + 0.13 * run, 0, 0.46);
     const twist = channel(2) - channel(0) + lead * 0.65;
-    const roll = channel(4) * 0.65 + lean;
-    const shift = 0.033 * g * Math.sin(phase + 0.3) * (1 - 0.65 * run) - 0.14 * lean;
-    character.model.position.x += (baseX + shift * (1 - airBlend) - character.model.position.x) * k;
+    // Left support occupies the first half-cycle. Lead the filtered hip
+    // motion slightly to reach the stance side before toe-off.
+    const load = g * (1 - airBlend) * (1 - 0.6 * land);
+    const support = load * Math.sin(cycle * 2 * Math.PI + 0.38 + 0.6 * run);
+    const shift = support * (0.041 - 0.029 * run) - 0.12 * lean;
+    character.model.position.x += (baseX + shift - character.model.position.x) * k;
+    const pelvicRoll = channel(1) * 0.38 + support * 0.023;
+    // Stabilize the gaze independently of the pelvis during weight transfer.
+    const roll = channel(4) * 0.38 + lean - pelvicRoll * 0.85 + support * 0.012;
     for (const [i, side] of ['l', 'r'].entries()) {
       const sign = i ? 1 : -1,
         j = 5 + 6 * i;
@@ -170,9 +176,13 @@ export function makeAnimator(T, character) {
       const hip = channel(j) * (1 + 0.22 * run) - 0.61 * tuck + sign * 0.22 * tuck * g;
       const knee = clamp(channel(j + 1) - 0.2 * (1 - run) + 0.84 * tuck, 0.035, 2.25);
       const toe = clamp(channel(j + 2) * 0.73, -0.42, 1.22);
-      pose('thigh_' + side, hip, 0, -0.45 * lean, response);
+      // The GLB bind pose is wide. Bring each leg under its hip before
+      // locking the stance foot, keeping clearance between the knees.
+      const adduction = sign * (0.035 + load * (0.084 + 0.041 * run));
+      const legRoll = adduction - pelvicRoll + 0.48 * lean;
+      pose('thigh_' + side, hip, 0, legRoll, response);
       pose('calf_' + side, knee, 0, 0, response);
-      pose('foot_' + side, clamp(toe - hip - knee, -0.65, 0.85), 0, 0, response);
+      pose('foot_' + side, clamp(toe - hip - knee, -0.65, 0.85), 0, -adduction * 0.8, response);
       pose('ball_' + side, -0.35 * smoothstep(toe, 0.18, 0.9) * (1 - airBlend), 0, 0, response);
       // Align the upper arm's rest direction with a relaxed downward direction,
       // then add swing in the parent frame rather than twisting a lowered arm.
@@ -249,11 +259,11 @@ export function makeAnimator(T, character) {
         v.b.quaternion.slerp(target, k);
       }
     }
-    pose('pelvis', 0, channel(0) * 0.82, channel(1) * 0.52, k);
+    pose('pelvis', 0, channel(0) * 0.82, pelvicRoll, k);
     pose('spine_01', pitch * 0.66, twist * 0.6, roll * 0.66, k);
     pose('spine_03', pitch * 0.34 + 0.006 * Math.sin(clock * 2.1) * (1 - g), twist * 0.4, roll * 0.34, k);
-    pose('neck_01', -0.38 * pitch, 0.14 * bank, -0.35 * roll, k);
-    pose('head', -0.26 * pitch, 0.12 * bank, -0.32 * roll, k);
+    pose('neck_01', -0.38 * pitch, 0.14 * bank, -0.42 * (roll + pelvicRoll), k);
+    pose('head', -0.26 * pitch, 0.12 * bank, -0.32 * (roll + pelvicRoll), k);
     for (let i = 0; i < 2; i++) {
       const t = (cycle + i * 0.5) % 1;
       const contact = 1 - smoothstep(t, 0.34 - 0.23 * run, 0.51 - 0.31 * run);

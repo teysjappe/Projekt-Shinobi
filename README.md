@@ -29,3 +29,8 @@ The data used in this project was obtained from [CMU Graphics Lab Motion Capture
 Hent disse fire filer fra spejlets `data`-mappe til én lokal mappe. Med NumPy og SciPy installeret gendanner `python tests/capture.py /sti/til/mappe` filen `capture.js`. Konverteren er specifik for disse BVH-filers ZYX-kanaler og referencepose. Den beregner ledpositioner gennem hele hierarkiet og gemmer udvalgte vinkler i radianer. Spillet bevarer GLB-modellens knoglelængder og styrer selv hastighed, retning og hopkurve. Fingre, fodkontakt på fladt underlag, vægtforskydning og ekstra knæløft er proceduremæssige.
 
 Kør `python tests/motion.py lab.png --lab` for en hel runde i Animation Test Lab. Kameraerne følger karakterens retning forfra, fra siden og skråt bagfra. Testen skjuler kulisserne under billedoptagelsen, så træer ikke dækker figuren. De otte kolonner viser hvile, gang, to sprintfaser, retningsskift, hop, landing og hvile.
+
+### Kropsbalance · 0.04t.26
+
+Kør `node tests/balance.mjs` med Node 24 og den lokale Three.js-installation.
+Testen måler hovedets sidebevægelse og den vandrette sideafstand fra støtteanklen til et referencepunkt mellem bækken (60 %) og bryst (40 %) midt i støttefasen. Målingen gælder ligeudgang og sprint på fladt underlag og er et skøn over kropsplaceringen, ikke en fysisk beregning af massecentrum.
