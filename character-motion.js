@@ -38,16 +38,16 @@ export function makeAnimator(T,character){
  // then add swing in the parent frame rather than twisting a lowered arm.
  const arm=bones.get('upperarm_'+side),elbow=bones.get('lowerarm_'+side);
  if(arm&&elbow){
- if(!arm.relaxed){const d=elbow.b.position.clone().normalize(),down=new T.Vector3(sign*.09,-1,0).normalize();
+ if(!arm.relaxed){const d=elbow.b.position.clone().normalize(),down=new T.Vector3((side==='l'?1:-1)*.23,-1,0).normalize();
  const localDown=down.clone().applyQuaternion(arm.b.getWorldQuaternion(new T.Quaternion()).premultiply(character.model.getWorldQuaternion(new T.Quaternion()).invert()).invert());
  arm.relaxed=arm.rest.clone().multiply(new T.Quaternion().setFromUnitVectors(d,localDown));
  }
- const swingAngle=mix(-g*(.19*Math.sin(p-.32)+.025*Math.sin(2*p-.4))*(1-run)+run*.48,.12);
+ const swingAngle=mix(-g*(.16*Math.sin(p-.32)+.025*Math.sin(2*p-.4))*(1-run)+run*.48,.12);
  const axis=new T.Vector3(1,0,0).applyQuaternion(arm.b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(character.model.getWorldQuaternion(new T.Quaternion())));
  target.copy(arm.relaxed).premultiply(q.setFromAxisAngle(axis,swingAngle));arm.b.quaternion.slerp(target,1-Math.exp(-dt*8));
  }
  const armPhase=((p/(2*Math.PI))%1+1)%1;
- const elbowFlex=.045+g*(.035+.065*(.5+.5*Math.sin(p-.45)))+run*.10;
+ const elbowFlex=.035+g*(.025+.055*(.5+.5*Math.sin(p-.45)))+run*.10;
  // Straighten the actual rest elbow geometry, not merely its rotation offset.
  const fore= bones.get('lowerarm_'+side),hand=bones.get('hand_'+side);
  if(fore&&hand){
