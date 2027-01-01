@@ -8,9 +8,26 @@ export function makeAnimator(T,character){
  function pose(name,x,y,z,k){const v=bones.get(name);if(!v)return;target.copy(v.rest).multiply(q.setFromAxisAngle(v.x,x)).multiply(q.setFromAxisAngle(v.y,y)).multiply(q.setFromAxisAngle(v.z,z));v.b.quaternion.slerp(target,k)}
  // One cycle per stride; angles are radians, not degrees.
  let runBlend=0,airBlend=0,clock=0;
+ const feet=['l','r'].map(side=>{const foot=bones.get('foot_'+side)?.b;return {foot,links:['calf_','thigh_'].map(n=>bones.get(n+side)?.b).filter(Boolean),anchor:null,height:foot?foot.getWorldPosition(new T.Vector3()).y-character.root.getWorldPosition(new T.Vector3()).y:0}});
+ const v1=new T.Vector3(),v2=new T.Vector3(),origin=new T.Vector3(),rot=new T.Quaternion(),delta=new T.Quaternion();
+ function groundFoot(f,plant,weight){
+ if(!f.foot||!plant||weight<.05){f.anchor=null;return}
+ character.root.updateWorldMatrix(true,true);
+ const pos=f.foot.getWorldPosition(new T.Vector3());
+ if(!f.anchor||f.anchor.distanceTo(pos)>.24){f.anchor=pos.clone();f.anchor.y=f.height}
+ for(let i=0;i<3;i++)for(const link of f.links){
+ link.getWorldPosition(origin);v1.copy(f.foot.getWorldPosition(pos)).sub(origin);v2.copy(f.anchor).sub(origin);
+ if(v1.lengthSq()<1e-8||v2.lengthSq()<1e-8)continue;
+ rot.copy(link.getWorldQuaternion(rot)).invert();v1.applyQuaternion(rot).normalize();v2.applyQuaternion(rot).normalize();
+ delta.setFromUnitVectors(v1,v2);const angle=2*Math.acos(Math.min(1,Math.abs(delta.w)));if(angle>.12)delta.slerp(new T.Quaternion(),1-.12/angle);
+ link.quaternion.multiply(new T.Quaternion().slerp(delta,weight));link.updateWorldMatrix(false,true);
+ }
+ }
+
  const gaitKeys=[[0,-.45,.09,-.08],[.1,-.32,.27,.12],[.3,.02,.08,.05],[.5,.18,.12,-.12],[.6,.12,.65,-.25],[.73,-.22,1.05,.08],[.87,-.48,.42,.12],[1,-.45,.09,-.08]];
  function sample(p){let i=1;while(i<gaitKeys.length-1&&p>gaitKeys[i][0])i++;const a=gaitKeys[i-1],b=gaitKeys[i],t=(p-a[0])/(b[0]-a[0]),u=t*t*(3-2*t);return a.slice(1).map((v,k)=>v+(b[k+1]-v)*u)}
  return function(dt,phase,gait,sprint,air,speed=0){
+ dt=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;phase=Number.isFinite(phase)?phase:0;gait=Number.isFinite(gait)?gait:0;
  const k=1-Math.exp(-Math.max(0,Math.min(.1,dt))*12),g=Math.max(0,Math.min(1,gait)),runTarget=sprint?g:0;clock+=dt;runBlend+=(runTarget-runBlend)*k;airBlend+=((air?1:0)-airBlend)*k;const run=runBlend, mix=(a,b)=>a+(b-a)*airBlend;
  for(const [i,side] of ['l','r'].entries()){
  const p=phase+i*Math.PI,a=Math.sin(p),swing=Math.max(0,-Math.cos(p)),sign=i?1:-1;
@@ -28,5 +45,6 @@ export function makeAnimator(T,character){
  pose('pelvis',0,Math.sin(phase)*g*.025,Math.cos(phase)*g*.015,k);
  pose('spine_01',g*.025+run*.24+Math.sin(clock*2.1)*.008*(1-g),-Math.sin(phase)*g*.035,0,k);
  pose('spine_03',Math.sin(clock*2.1)*.006*(1-g),-Math.sin(phase)*g*.02,0,k);
+ for(let i=0;i<2;i++){const p=((phase/(2*Math.PI)+i*.5)%1+1)%1;groundFoot(feet[i],!air&&run<.2&&(g<.08||p<.55),.45*(1-airBlend)*(1-run));}
  }
 }
