@@ -14,3 +14,18 @@ python tests/motion.py motion.png
 ```
 
 Playwright indlæser spillet og Three.js fra lokale filer og bruger systemets Chromium, hvis det findes. Testen styrer spillets ur og tegner udvalgte billeder med WebGL uden skygger. Billedet viser hvile, to gangfaser, to sprintfaser og hop fra to vinkler. Ved 30, 60 og 120 simulerede fps kontrolleres leddenes rotationer, modellens højde, hastigheder, hop og landing. Fodglidning og overlap skal vurderes visuelt.
+
+## Motion capture · 0.04t.25
+
+The data used in this project was obtained from [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/). The database was created with funding from NSF EIA-0196217. CMU permits inclusion in commercial products and prohibits direct resale of the data, including converted data. BVH conversion by Bruce Hahne (cgspeed), via [una-dinosauria/cmu-mocap](https://github.com/una-dinosauria/cmu-mocap).
+
+| Optagelse | Anvendelse |
+| --- | --- |
+| 002/02_01.bvh | Gangcyklus |
+| 009/09_01.bvh | Løb tilpasset spillets sprint |
+| 002/02_04.bvh | Hop, landing og rolig balance efter landing |
+| 016/16_41.bvh | Hældning og drejning af skuldre fra et venstresving, spejlet ved højresving |
+
+Hent disse fire filer fra spejlets `data`-mappe til én lokal mappe. Med NumPy og SciPy installeret gendanner `python tests/capture.py /sti/til/mappe` filen `capture.js`. Konverteren er specifik for disse BVH-filers ZYX-kanaler og referencepose. Den beregner ledpositioner gennem hele hierarkiet og gemmer udvalgte vinkler i radianer. Spillet bevarer GLB-modellens knoglelængder og styrer selv hastighed, retning og hopkurve. Fingre, fodkontakt på fladt underlag, vægtforskydning og ekstra knæløft er proceduremæssige.
+
+Kør `python tests/motion.py lab.png --lab` for en hel runde i Animation Test Lab. Kameraerne følger karakterens retning forfra, fra siden og skråt bagfra. Testen skjuler kulisserne under billedoptagelsen, så træer ikke dækker figuren. De otte kolonner viser hvile, gang, to sprintfaser, retningsskift, hop, landing og hvile.
