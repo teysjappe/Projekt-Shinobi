@@ -1,5 +1,7 @@
 # Projekt Shinobi
 
+[Udviklingsplan, arkitektur og testjournal](UDVIKLING.md)
+
 Naruto-inspired RPG prototype.
 
 ## Lokal animationstest
