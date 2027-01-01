@@ -6,5 +6,24 @@ export function makeAnimator(T,character){
  const required=['thigh_l','thigh_r','calf_l','calf_r','upperarm_l','upperarm_r','lowerarm_l','lowerarm_r'];if(required.some(n=>!bones.has(n)))throw Error('Unsupported skeleton');
  const q=new T.Quaternion(),target=new T.Quaternion();
  function pose(name,x,y,z,k){const v=bones.get(name);if(!v)return;target.copy(v.rest).multiply(q.setFromAxisAngle(v.x,x)).multiply(q.setFromAxisAngle(v.y,y)).multiply(q.setFromAxisAngle(v.z,z));v.b.quaternion.slerp(target,k)}
- return function(dt,phase,gait,sprint,air){const k=1-Math.exp(-Math.max(0,Math.min(.1,dt))*16),g=Math.max(0,Math.min(1,gait));for(const [i,side] of ['l','r'].entries()){const a=Math.sin(phase+i*Math.PI)*g, swing=Math.max(0,-a);pose('thigh_'+side,air?-.45:a*(sprint?.75:.48),0,0,k);pose('calf_'+side,air?.85:swing*(sprint?1.2:.85),0,0,k);pose('foot_'+side,air?-.2:-swing*.28,0,0,k);pose('upperarm_'+side,air?.25:-a*.45,0,0,k);pose('lowerarm_'+side,-.18-Math.abs(a)*.55,0,0,k)}pose('pelvis',0,Math.sin(phase)*g*.055,Math.cos(phase)*g*.035,k);pose('spine_01',sprint?g*.12:g*.04,-Math.sin(phase)*g*.07,0,k);pose('spine_03',0,-Math.sin(phase)*g*.05,0,k)}
+ // One cycle per stride; angles are radians, not degrees.
+ return function(dt,phase,gait,sprint,air,speed=0){
+ const k=1-Math.exp(-Math.max(0,Math.min(.1,dt))*12),g=Math.max(0,Math.min(1,gait)),run=sprint?g:0;
+ for(const [i,side] of ['l','r'].entries()){
+ const p=phase+i*Math.PI,a=Math.sin(p),swing=Math.max(0,-Math.cos(p)),sign=i?1:-1;
+ pose('thigh_'+side,air?-.25:a*g*(.29+.17*run),0,0,k);
+ pose('calf_'+side,air?.55:g*(.08+.68*swing*swing),0,0,k);
+ pose('foot_'+side,air?-.12:-g*.12*swing,0,0,k);
+ // Lower A-pose arms toward the body using the actual rest direction.
+ const arm=bones.get('upperarm_'+side),elbow=bones.get('lowerarm_'+side);
+ let drop=0;if(arm&&elbow){const d=elbow.b.position.clone().applyQuaternion(arm.rest);const parent=arm.b.parent;if(parent){d.applyQuaternion(parent.getWorldQuaternion(new T.Quaternion())).applyQuaternion(character.model.getWorldQuaternion(new T.Quaternion()).invert());drop=Math.atan2(d.x,-d.y);}}
+ // Cache rest drop, as parent bones move during animation.
+ if(arm&&arm.drop===undefined)arm.drop=drop;
+ pose('upperarm_'+side,air?.12:-a*g*(.18+.15*run),0,Math.max(-1.45,Math.min(1.45,-(arm?.drop||0)+sign*.10)),k);
+ pose('lowerarm_'+side,-.12-g*(.10+.32*run),0,0,k);
+ }
+ pose('pelvis',0,Math.sin(phase)*g*.025,Math.cos(phase)*g*.015,k);
+ pose('spine_01',g*(.025+.075*run),-Math.sin(phase)*g*.035,0,k);
+ pose('spine_03',0,-Math.sin(phase)*g*.02,0,k);
+ }
 }
