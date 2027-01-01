@@ -8,13 +8,15 @@ export function makeAnimator(T,character){
  function pose(name,x,y,z,k){const v=bones.get(name);if(!v)return;target.copy(v.rest).multiply(q.setFromAxisAngle(v.x,x)).multiply(q.setFromAxisAngle(v.y,y)).multiply(q.setFromAxisAngle(v.z,z));v.b.quaternion.slerp(target,k)}
  // One cycle per stride; angles are radians, not degrees.
  let runBlend=0,airBlend=0,clock=0;
+ const gaitKeys=[[0,-.45,.09,-.08],[.1,-.32,.27,.12],[.3,.02,.08,.05],[.5,.18,.12,-.12],[.6,.12,.65,-.25],[.73,-.22,1.05,.08],[.87,-.48,.42,.12],[1,-.45,.09,-.08]];
+ function sample(p){let i=1;while(i<gaitKeys.length-1&&p>gaitKeys[i][0])i++;const a=gaitKeys[i-1],b=gaitKeys[i],t=(p-a[0])/(b[0]-a[0]),u=t*t*(3-2*t);return a.slice(1).map((v,k)=>v+(b[k+1]-v)*u)}
  return function(dt,phase,gait,sprint,air,speed=0){
  const k=1-Math.exp(-Math.max(0,Math.min(.1,dt))*12),g=Math.max(0,Math.min(1,gait)),runTarget=sprint?g:0;clock+=dt;runBlend+=(runTarget-runBlend)*k;airBlend+=((air?1:0)-airBlend)*k;const run=runBlend, mix=(a,b)=>a+(b-a)*airBlend;
  for(const [i,side] of ['l','r'].entries()){
  const p=phase+i*Math.PI,a=Math.sin(p),swing=Math.max(0,-Math.cos(p)),sign=i?1:-1;
- pose('thigh_'+side,mix(a*g*(.29+.17*run),-.25),0,0,k);
- pose('calf_'+side,mix(g*(.08+.68*swing*swing),.55),0,0,k);
- pose('foot_'+side,mix(-g*.12*swing,-.12),0,0,k);
+ const [hip,knee,ankle]=sample(((p/(Math.PI*2))%1+1)%1);pose('thigh_'+side,mix(g*(hip*(1-run)+a*.46*run),-.25),0,0,k);
+ pose('calf_'+side,mix(g*(knee*(1-run)+(.08+.68*swing*swing)*run),.55),0,0,k);
+ pose('foot_'+side,mix(g*(ankle*(1-run)-.12*swing*run),-.12),0,0,k);
  // Lower A-pose arms toward the body using the actual rest direction.
  const arm=bones.get('upperarm_'+side),elbow=bones.get('lowerarm_'+side);
  let drop=0;if(arm&&elbow){const d=elbow.b.position.clone().applyQuaternion(arm.rest);const parent=arm.b.parent;if(parent){d.applyQuaternion(parent.getWorldQuaternion(new T.Quaternion())).applyQuaternion(character.model.getWorldQuaternion(new T.Quaternion()).invert());drop=Math.atan2(d.x,-d.y);}}
