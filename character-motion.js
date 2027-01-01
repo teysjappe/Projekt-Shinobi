@@ -25,7 +25,7 @@ export function makeAnimator(T,character){
  }
 
  const gaitKeys=[[0,-.45,.09,-.08],[.1,-.32,.27,.12],[.3,.02,.08,.05],[.5,.18,.12,-.12],[.6,.12,.65,-.25],[.73,-.22,1.05,.08],[.87,-.48,.42,.12],[1,-.45,.09,-.08]];
- function sample(p){let i=1;while(i<gaitKeys.length-1&&p>gaitKeys[i][0])i++;const a=gaitKeys[i-1],b=gaitKeys[i],t=(p-a[0])/(b[0]-a[0]),u=t*t*(3-2*t);return a.slice(1).map((v,k)=>v+(b[k+1]-v)*u)}
+ function sample(p){if(p<=0||p>=1)return gaitKeys[0].slice(1);let i=1;while(i<gaitKeys.length-1&&p>gaitKeys[i][0])i++;const a=gaitKeys[i-1],b=gaitKeys[i],t=(p-a[0])/(b[0]-a[0]),u=t*t*(3-2*t);return a.slice(1).map((v,k)=>v+(b[k+1]-v)*u)}
  return function(dt,phase,gait,sprint,air,speed=0){
  dt=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;phase=Number.isFinite(phase)?phase:0;gait=Number.isFinite(gait)?gait:0;
  const k=1-Math.exp(-Math.max(0,Math.min(.1,dt))*12),g=Math.max(0,Math.min(1,gait)),runTarget=sprint?g:0;clock+=dt;runBlend+=(runTarget-runBlend)*k;airBlend+=((air?1:0)-airBlend)*k;const run=runBlend, mix=(a,b)=>a+(b-a)*airBlend;
@@ -34,15 +34,21 @@ export function makeAnimator(T,character){
  const [hip,knee,ankle]=sample(((p/(Math.PI*2))%1+1)%1);pose('thigh_'+side,mix(g*(hip*(1-run)+a*.46*run),-.25),0,0,k);
  pose('calf_'+side,mix(g*(knee*(1-run)+(.08+.68*swing*swing)*run),.55),0,0,k);
  pose('foot_'+side,mix(g*(ankle*(1-run)-.12*swing*run),-.12),0,0,k);
- // Lower A-pose arms toward the body using the actual rest direction.
+ // Align the upper arm's rest direction with a relaxed downward direction,
+ // then add swing in the parent frame rather than twisting a lowered arm.
  const arm=bones.get('upperarm_'+side),elbow=bones.get('lowerarm_'+side);
- let drop=0;if(arm&&elbow){const d=elbow.b.position.clone().applyQuaternion(arm.rest);const parent=arm.b.parent;if(parent){d.applyQuaternion(parent.getWorldQuaternion(new T.Quaternion())).applyQuaternion(character.model.getWorldQuaternion(new T.Quaternion()).invert());drop=Math.atan2(d.x,-d.y);}}
- // Cache rest drop, as parent bones move during animation.
- if(arm&&arm.drop===undefined)arm.drop=drop;
- pose('upperarm_'+side,mix(-a*g*.18*(1-run)+run*.48,.12),0,Math.max(-1.45,Math.min(1.45,-(arm?.drop||0)+sign*.10)),k);
- pose('lowerarm_'+side,-.12-g*.10-run*.14,0,0,k);
+ if(arm&&elbow){
+ if(!arm.relaxed){const d=elbow.b.position.clone().normalize(),down=new T.Vector3(sign*.09,-1,0).normalize();
+ const localDown=down.clone().applyQuaternion(arm.b.getWorldQuaternion(new T.Quaternion()).premultiply(character.model.getWorldQuaternion(new T.Quaternion()).invert()).invert());
+ arm.relaxed=arm.rest.clone().multiply(new T.Quaternion().setFromUnitVectors(d,localDown));
  }
- pose('pelvis',0,Math.sin(phase)*g*.025,Math.cos(phase)*g*.015,k);
+ const swingAngle=mix(-hip*g*.58*(1-run)+run*.48,.12);
+ const axis=new T.Vector3(1,0,0).applyQuaternion(arm.b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(character.model.getWorldQuaternion(new T.Quaternion())));
+ target.copy(arm.relaxed).premultiply(q.setFromAxisAngle(axis,swingAngle));arm.b.quaternion.slerp(target,k);
+ }
+ pose('lowerarm_'+side,-.16-g*.08-run*.14,0,0,k);
+ }
+ pose('pelvis',0,Math.sin(phase)*g*.04,Math.cos(phase)*g*.022,k);
  pose('spine_01',g*.025+run*.24+Math.sin(clock*2.1)*.008*(1-g),-Math.sin(phase)*g*.035,0,k);
  pose('spine_03',Math.sin(clock*2.1)*.006*(1-g),-Math.sin(phase)*g*.02,0,k);
  for(let i=0;i<2;i++){const p=((phase/(2*Math.PI)+i*.5)%1+1)%1;groundFoot(feet[i],!air&&run<.2&&(g<.08||p<.55),.45*(1-airBlend)*(1-run));}
