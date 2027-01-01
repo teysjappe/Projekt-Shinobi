@@ -18,5 +18,10 @@ function attack(index,charged=false,combo=''){
   range:w.range+(charged?.25:0)+(isCombo?.25:0),
   cooldown:w.cooldown+(charged?.27:0)+(isCombo?.1:0)};
 }
-return {profiles,attack};
+const timings=[[.12,.08,.15],[.08,.04,.10],[.23,.17,.25],[.09,.12,.10]];
+function timing(i,heavy){return heavy&&i===2?[.45,.22,.38]:timings[i].map(v=>v*(heavy?1.45:1))}
+function segment(a,b,c,r){let d=b.map((v,i)=>v-a[i]),l=d.reduce((v,x)=>v+x*x,0),t=Math.max(0,Math.min(1,d.reduce((v,x,i)=>v+x*(c[i]-a[i]),0)/(l||1)));return Math.hypot(...a.map((v,i)=>v+d[i]*t-c[i]))<=r}
+function body(a,b,t,r=.12){return [[.35,.24],[.85,.34],[1.25,.36],[1.62,.24]].some(([y,k])=>segment(a,b,[t.x,y+(t.lift||0),t.z],r+k))}
+function blade(p,yaw,i,u,heavy,side=1){let length=[.65,.2,1.35,.72][i],angle=yaw+(i===0?0:side*(u-.5)*(heavy?3.4:2.6)),x=p.x+Math.cos(yaw)*.38*side,z=p.z-Math.sin(yaw)*.38*side,y=p.y+1.05+(p.lift||0),reach=i===0?.35+.45*Math.sin(Math.PI*u):.45;let a=[x+Math.sin(angle)*reach,y,z+Math.cos(angle)*reach];return [a,[a[0]+Math.sin(angle)*length,y+(heavy?.35*Math.cos(u*Math.PI):0),a[2]+Math.cos(angle)*length]]}
+return {profiles,attack,timing,segment,body,blade};
 });
