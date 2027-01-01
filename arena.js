@@ -64,7 +64,7 @@ if(r2Down&&!specialIntent&&!casting){
  updateMelee(dt,{punch:false,kick:false},sprint);
 }else{
  down('wpunch',false);down('wkick',false);
- if(weaponPressed){if(!weaponSuppressed&&!specialIntent&&!l1Used)weaponAttack(weaponTime>=.30);weaponPressed=false;weaponTime=0;weaponSuppressed=false}
+ if(weaponPressed){if(!weaponSuppressed&&!specialIntent)weaponAttack(weaponTime>=.30);weaponPressed=false;weaponTime=0;weaponSuppressed=false}
  updateMelee(dt,{punch,kick},sprint);
 }
 energy=clamp(energy+dt*(eye?-(eyeType()==='Rinnegan'?6:eyeType()==='Byakugan'?4:5):(b(13)||k('t')||k('chakra'))?24:7),0,100);if(energy===0)eye=false;
