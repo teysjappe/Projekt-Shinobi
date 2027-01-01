@@ -5,7 +5,7 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--enable-unsafe-swiftshader','--no-sandbox'])
  p=b.new_page(viewport={'width':320,'height':320})
  errors=[]
- p.on('pageerror',errors.append)
+ p.on('pageerror',lambda error: errors.append(error))
  p.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',lambda r:r.fulfill(path='node_modules/three/'+r.request.url.split('0.170.0/')[1],headers={'Access-Control-Allow-Origin':'*'}))
  p.route('**/shinobi3d.js*',lambda r:r.fulfill(content_type='application/javascript',body=Path('shinobi3d.js').read_text()+'''
 window.test=()=>({imported,player,renderer,scene,camera,THREE,frame,keys,moveX,moveZ,phase});
