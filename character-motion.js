@@ -38,7 +38,7 @@ export function makeAnimator(T,character){
  // then add swing in the parent frame rather than twisting a lowered arm.
  const arm=bones.get('upperarm_'+side),elbow=bones.get('lowerarm_'+side);
  if(arm&&elbow){
- if(!arm.relaxed){const d=elbow.b.position.clone().normalize(),down=new T.Vector3((side==='l'?1:-1)*.23,-1,0).normalize();
+ if(!arm.relaxed){const d=elbow.b.position.clone().normalize(),down=new T.Vector3((side==='l'?1:-1)* .20,-1,0).normalize();
  const localDown=down.clone().applyQuaternion(arm.b.getWorldQuaternion(new T.Quaternion()).premultiply(character.model.getWorldQuaternion(new T.Quaternion()).invert()).invert());
  arm.relaxed=arm.rest.clone().multiply(new T.Quaternion().setFromUnitVectors(d,localDown));
  }
