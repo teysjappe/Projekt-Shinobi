@@ -47,6 +47,7 @@ for (let i = 0; i < 30; i++)
     (i - 14.5) * 0.51,
   );
 for (const r of [1.32, 4.55, 4.68]) ring(r, 0.025, 0.009, 0xeed4a4);
+for (let i = -5; i <= 5; i++) block(0.85, 1.65, 0.18, i % 2 ? 0x553832 : 0x684239, i * 0.88, 0.825, -5.64);
 const lockRing = ring(0.39, 0.036, 0.018, 0xffd791);
 shape(new T.SphereGeometry(3, 40, 24), 0xffedb5, -6, 5, -27, true).material.fog = false;
 for (let i = 0; i < 35; i++) {
@@ -195,8 +196,58 @@ let team = [],
   report = '',
   end = 0,
   move = moves.jab;
-const spark = shape(new T.IcosahedronGeometry(0.095, 1), 0xffd778, 0, 0, 0, true);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let pause = 0,
+  shake = 0;
+const sparks = Array.from({ length: 18 }, () =>
+  shape(new T.OctahedronGeometry(0.025), 0xffcf78, 0, 0, 0, true),
+);
+function burst(e) {
+  const power = Math.min(2, e.force);
+  pause = Math.max(pause, power >= 1.55 ? 2 : power > 0.65 ? 1 : 0);
+  shake = Math.max(shake, power * 0.009);
+  sparks.forEach((s, i) => {
+    s.visible = i < 4 + power * 7;
+    s.position.copy(e.point);
+    s.material.color.setHex(e.type === 'Parering' ? 0x85eaff : i % 2 ? 0xffda82 : 0xfff0ce);
+    const a = i * 2.4;
+    s.velocity = new T.Vector3(Math.cos(a), 0.3 + Math.sin(a), Math.sin(i * 3)).multiplyScalar(
+      0.016 + 0.017 * power,
+    );
+    s.scale.setScalar(0.45 + 0.48 * power);
+  });
+}
+// Separate pendulums for cloth and belt pouch, driven by changes in momentum.
+const gear = actors.map(() => {
+  const pivot = new T.Group();
+  const ribbon = block(0.064, 0.27, 0.026, 0xd3984b, 0, -0.125, 0);
+  const pouch = block(0.115, 0.13, 0.09, 0x382f2a, 0, -0.055, 0);
+  pivot.add(ribbon, pouch);
+  return { pivot, ribbon, pouch };
+});
+function accessories(f) {
+  const { pivot, ribbon, pouch } = gear[f.id];
+  const pelvis = f.shapes.find((s) => s.bone.name === 'pelvis');
+  pivot.position.copy(f.root.worldToLocal(pelvis.now.clone()));
+  pivot.position.x += 0.145;
+  pivot.position.z -= 0.075;
+  pivot.visible = !f.down && !f.m.roll && !!f.hp;
+  const drive = (f.kz + f.m.vz) * Math.cos(f.yaw) + (f.kx + f.m.vx) * Math.sin(f.yaw);
+  for (const item of [ribbon, pouch]) {
+    const cloth = item === ribbon;
+    const acc = drive - (item.last ?? drive);
+    item.last = drive;
+    item.v =
+      ((item.v || 0) - item.rotation.x * (cloth ? 0.12 : 0.24) + acc * (cloth ? 0.24 : 0.11)) *
+      (cloth ? 0.86 : 0.72);
+    item.rotation.x = T.MathUtils.clamp(item.rotation.x + item.v, -0.8, 0.8);
+    item.position.z = (cloth ? -0.06 : 0) - Math.sin(item.rotation.x) * (cloth ? 0.125 : 0.055);
+  }
+}
+$('#physics').onchange = reset;
 function reset() {
+  pause = shake = 0;
+  for (const s of sparks) s.visible = false;
   clear();
   for (const f of team) scene.remove(f.root);
   for (const list of debug) for (const o of list) o.visible = false;
@@ -212,7 +263,20 @@ function reset() {
     for (const [bone, q] of rest[id]) bone.quaternion.copy(q);
     const x = id === 0 ? -0.44 : id === 1 ? 0.44 : 1.52;
     const f = rig(T, c, id, x, id === 2 ? -1.25 : 0, id ? -Math.PI / 2 : Math.PI / 2, mode);
+    f.grip = Number($('#grip').value);
+    if (id) f.mass = Number($('#mass').value);
+    else {
+      f.strength = Number($('#strength').value);
+      f.weaponKg = Number($('#weaponKg').value);
+      f.chakraBoost = Number($('#chakraBoost').checked);
+    }
     scene.add(f.root);
+    f.root.add(gear[id].pivot);
+    for (const item of gear[id].pivot.children) {
+      item.v = item.rotation.x = 0;
+      item.last = undefined;
+    }
+    accessories(f);
     for (const [i, s] of f.shapes.entries()) {
       if (!debug[id][i]) {
         const o = shape(new T.SphereGeometry(s.r, 10, 7), s.body ? 0x71f3e5 : 0xffc15c, 0, 0, 0, true);
@@ -288,6 +352,18 @@ function input() {
 }
 Object.assign(keyMap, { w: 'w', a: 'a', s: 's', d: 'd' });
 function step() {
+  if (pause) {
+    pause--;
+    return;
+  }
+  shake *= 0.67;
+  for (const s of sparks)
+    if (s.visible) {
+      s.position.add(s.velocity);
+      s.velocity.y -= 0.003;
+      s.scale.multiplyScalar(0.84);
+      if (s.scale.x < 0.11 || s.position.y < 0) s.visible = false;
+    }
   if (end) {
     t++;
     flash = Math.max(0, flash - 1);
@@ -308,13 +384,28 @@ function step() {
     i ? brain(f, p, t) : auto ? brain({ ...p, style: 'aggressive' }, target, t) : user,
   );
   const events = simulate(team, commands, t);
+  for (const f of team) {
+    accessories(f);
+    if (f.impactEvent) {
+      events.push({ ...f.impactEvent, f, damage: 0, pressure: 0 });
+      f.impactEvent = null;
+    }
+  }
   if (p.attack) move = p.attack.move;
   for (const e of events) {
     flash = 8;
-    spark.position.copy(e.point);
-    spark.material.color.setHex(e.type === 'Parering' ? 0x85eaff : 0xffcd6a);
+    burst(e);
     report =
-      (e.f.id ? 'Rival' : 'Dig') + ' · ' + e.type + ' · ' + e.damage + ' skade · ' + e.pressure + ' pres';
+      (e.f.id ? 'Rival' : 'Dig') +
+      ' · ' +
+      e.type +
+      ' · ' +
+      e.damage +
+      ' skade · ' +
+      e.pressure +
+      ' pres · ' +
+      e.force.toFixed(2) +
+      ' m/s';
     $('#event').textContent = e.type;
   }
   if (!p.hp || team.slice(1).every((d) => !d.hp)) {
@@ -373,8 +464,6 @@ function draw() {
   }
   lockRing.visible = lock > 0;
   if (lock > 0) lockRing.position.set(team[lock].x, 0.018, team[lock].z);
-  spark.visible = flash > 0;
-  spark.scale.setScalar(flash / 6);
   const points = team.filter((f) => f.hp > 0 || f === p);
   const mid = points.reduce((v, f) => v.add(f.root.position), new T.Vector3()).divideScalar(points.length);
   const extent = Math.max(...points.map((f) => mid.distanceTo(f.root.position)));
@@ -383,6 +472,7 @@ function draw() {
   eye.set(mid.x, 2.05 + extent * 0.45, mid.z + distance);
   camera.position.lerp(eye, 0.2);
   camera.lookAt(aim);
+  if (!reduced.matches) camera.rotateZ(shake * 0.28 * (t % 2 ? 1 : -1));
   const chain = a && a.age >= move.chain && move.links.length ? ' · KÆD NU' : '';
   const cancel = a && a.age >= move.cancel ? ' · FRI' : '';
   $('#state').textContent =

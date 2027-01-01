@@ -114,3 +114,36 @@ for (let i = 0; i <= 15; i++) {
 const running = await pair(2.5);
 for (let i = 0; i < 15; i++) simulate(running, [{ z: 1, sprint: true, punch: i === 14 }, {}], i);
 assert.equal(running[0].attack.move.id, 'rush');
+const fallTeam = await pair(),
+  victim = fallTeam[1];
+victim.down = 52;
+let low = 1;
+for (let i = 0; i < 60; i++) {
+  simulate(fallTeam, [{}, {}], i);
+  for (const s of victim.shapes) {
+    assert.ok(s.now.toArray().every(Number.isFinite));
+    low = Math.min(low, s.now.y);
+  }
+}
+console.log('minimum joint height', low);
+assert.ok(low >= 0);
+victim.y = 1.5;
+victim.m.air = true;
+victim.airHits = 2;
+victim.m.vy = -4;
+for (let i = 0; i < 35; i++) simulate(fallTeam, [{}, {}], i);
+assert.equal(victim.impactEvent.type, 'Jordtræf');
+victim.down = 52;
+victim.yaw = 0;
+victim.z = -5.1;
+const probe = new T.Vector3();
+for (let i = 0; i < 52; i++) {
+  simulate(fallTeam, [{}, {}], i);
+  victim.root.traverse((mesh) => {
+    if (!mesh.isSkinnedMesh) return;
+    for (let j = 0; j < mesh.geometry.attributes.position.count; j += 7) {
+      mesh.getVertexPosition(j, probe).applyMatrix4(mesh.matrixWorld);
+      assert.ok(probe.y >= -0.001 && probe.z >= -5.55);
+    }
+  });
+}

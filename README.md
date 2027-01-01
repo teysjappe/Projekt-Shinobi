@@ -59,7 +59,7 @@ På touch bruges knapperne på skærmen. Menuen i øverste venstre hjørne juste
 
 Kør `node tests/mobility.mjs`, `node tests/stride.mjs` og `python tests/motion.py /tmp/terrain.png --course` fra projektroden. Testbanen nulstiller positionen mellem øvelser. Vælg kameravinkel i menuen eller med `view=front`, `side` eller `orbit`. De tidligere tests er stadig tilgængelige.
 
-## [Combat Test Lab · 0.04t.28](combat.html)
+## [Combat Test Lab · 0.04t.29](combat.html)
 
 Åbn `combat.html` på samme lokale webserver som skoven. Vælg et træningsmål, en kampstil eller to rivaler. Auto lader computeren spille begge sider. Nulstil starter samme opstilling forfra.
 
@@ -77,3 +77,7 @@ Kør `node tests/mobility.mjs`, `node tests/stride.mjs` og `python tests/motion.
 Prøv J → J → K. KÆD NU viser det åbne kombinationsvindue. FRI betyder, at du kan afbryde med forsvar på jorden. Spillet husker næste angreb eller undvigelse i op til ni simulationstrin. Efter et opadslag kan du hoppe i kædevinduet og følge med J → J. Parér lige før kontakt, slip blok og tryk slag for kontra. Ved 100 orange balancepres bryder blokeringen. Blå viser udholdenhed.
 
 Kør `node tests/combat.mjs` og `python tests/dojo.py /tmp/shinobi-dojo` med de lokale testafhængigheder. Browserprøven bruger Chromium fra PATH og gemmer billeder i den valgte mappe.
+
+Åbn Hjælp i Combat Test Lab for at variere rivalens masse, egen styrke, simuleret våbenmasse, chakra og gulvets greb. Ændringer starter en ny kamp. Prøv H mod træningsmålet og se efter jordtræf ved landing. Træn luftparering med L2 eller L i seks simulationstrin for 14 udholdenhed. Tryk Circle eller R under rystelse i luften for at genvinde kontrol én gang pr. flyvetur for 18 udholdenhed.
+
+Kør også `node tests/impact.mjs` for at teste impulsmodellen.

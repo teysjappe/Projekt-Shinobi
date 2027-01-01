@@ -1,3 +1,4 @@
+import { boundaries } from './impact.mjs';
 import { makeAnimator } from './character-motion.js?v=04t.28';
 import { advance, createMotion } from './mobility.mjs';
 import { fighter, tick, contact, resolve, HZ } from './combat.mjs';
@@ -64,6 +65,38 @@ export function rig(T, c, id, x, z, yaw, style) {
     aim(a, k, start.clone().addScaledVector(dir, along).add(bend));
     aim(k, e, start.addScaledVector(dir, d));
   }
+  // Gravity-driven distal joints, constrained to bone lengths by aim().
+  const loose = new Map();
+  function limp(weight) {
+    if (!weight) {
+      loose.clear();
+      return;
+    }
+    for (const side of ['l', 'r'])
+      for (const [base, tip] of [
+        ['upperarm', 'lowerarm'],
+        ['lowerarm', 'hand'],
+        ['thigh', 'calf'],
+        ['calf', 'foot'],
+      ]) {
+        const joint = b[base + '_' + side],
+          end = b[tip + '_' + side],
+          target = local(end);
+        const state = loose.get(end) || { p: target.clone(), v: V() };
+        state.v.multiplyScalar(0.84).addScaledVector(target.clone().sub(state.p), 0.024);
+        state.v.y -= 9.81 / (HZ * HZ);
+        state.p.add(state.v);
+        if (state.p.y < 0.09 - f.y) {
+          state.p.y = 0.09 - f.y;
+          state.v.y = 0;
+        }
+        const q = joint.quaternion.clone();
+        aim(joint, end, state.p);
+        joint.quaternion.slerp(q, 1 - weight * 0.83);
+        state.p.copy(local(end));
+        loose.set(end, state);
+      }
+  }
   let first = true;
   function pose() {
     for (const [o, q] of saved) o.quaternion.copy(q);
@@ -79,7 +112,11 @@ export function rig(T, c, id, x, z, yaw, style) {
       ? smooth(t, u.start * 0.32, u.start + 1) * (1 - smooth(t, u.start + u.active - 1, u.total - 2))
       : 0;
     const load = a ? Math.sin(Math.PI * Math.min(1, t / u.start)) : 0;
-    const recoil = Math.min(1, f.stun / 10);
+    const reaction = f.reaction;
+    const direction = (reaction?.angle ?? f.yaw) - f.yaw;
+    const recoil = reaction?.amount || 0;
+    if (reaction) reaction.amount *= 0.86;
+
     const fall = Math.min(1, f.hp ? f.down / 15 : 1, (52 - f.down) / 10);
     const kick = u?.limb.startsWith('foot');
     const side = u?.limb.endsWith('l') ? 1 : -1;
@@ -88,7 +125,11 @@ export function rig(T, c, id, x, z, yaw, style) {
       rotate(
         b.spine_01,
         Q().setFromEuler(
-          new T.Euler(0.11 + 0.18 * ext - 0.31 * recoil - (kick ? 0.4 * ext : 0), twist, 0.06 * side * ext),
+          new T.Euler(
+            0.11 + 0.18 * ext + 0.38 * recoil * Math.cos(direction) - (kick ? 0.4 * ext : 0),
+            twist + (reaction?.twist || 0) * recoil * 0.35,
+            0.06 * side * ext - 0.35 * recoil * Math.sin(direction),
+          ),
         ),
       );
       rotate(b.head, Q().setFromAxisAngle(V(0, 1, 0), -twist * 0.7));
@@ -127,7 +168,26 @@ export function rig(T, c, id, x, z, yaw, style) {
       c.root.position.y = 0.9 * (1 - Math.cos(angle)) - 0.73 * fall;
       c.root.position.z = -0.9 * Math.sin(angle);
     }
+    limp(fall);
     root.updateMatrixWorld(true);
+    // After limb integration constrain the actual skinned surface, including heels and fingers.
+    if (fall) {
+      const v = V();
+      let low = 0.021,
+        back = -5.53;
+      for (const mesh of c.info.meshes) {
+        for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+          mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
+          low = Math.min(low, v.y);
+          back = Math.min(back, v.z);
+        }
+      }
+      c.root.position.y += 0.021 - low;
+      const shift = -5.53 - back;
+      c.root.position.x -= Math.sin(f.yaw) * shift;
+      c.root.position.z += Math.cos(f.yaw) * shift;
+      root.updateMatrixWorld(true);
+    }
     for (const s of shapes) {
       s.prev.copy(s.now);
       s.bone.getWorldPosition(s.now);
@@ -200,6 +260,7 @@ function move(f, input, t) {
   const p = { x: f.x + 20, y: f.y, z: f.z, yaw: f.yaw };
   const jump =
     !disabled && !f.dodge && !f.guard && (!a || (a.move.launch && a.age >= a.move.chain)) && input.jump;
+  const falling = -m.vy;
   advance(
     m,
     p,
@@ -224,8 +285,15 @@ function move(f, input, t) {
   f.z = p.z + f.kz / HZ;
   f.y = p.y;
   f.yaw = p.yaw;
-  f.kx *= 0.87;
-  f.kz *= 0.87;
+  const drag = m.air ? 0.91 : Math.pow(0.87, f.grip);
+  f.kx *= drag;
+  f.kz *= drag;
+  if (f.air && !m.air && f.airHits && falling > 3.5 && !f.recovered) {
+    const force = Math.min(3, (falling * f.mass) / 300);
+    f.stun = Math.max(f.stun, Math.round(7 * force));
+    f.reaction = { angle: f.yaw, amount: force * 0.32, twist: 0 };
+    f.impactEvent = { type: 'Jordtræf', point: { x: f.x, y: 0.06, z: f.z }, force };
+  }
   f.air = m.air;
 }
 export function simulate(team, inputs, t) {
@@ -245,9 +313,7 @@ export function simulate(team, inputs, t) {
         }
       }
   for (const f of team) {
-    const k = Math.max(1, Math.hypot(f.x, f.z) / 4.6);
-    f.x /= k;
-    f.z /= k;
+    boundaries(f);
     f.pose();
   }
   const pending = [];

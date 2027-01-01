@@ -266,7 +266,7 @@
   <header>
     <a href="shinobi3d.html">← Skov</a>
     <h1>Combat Test Lab</h1>
-    <small>Taijutsu · 0.04t.28</small>
+    <small>Taijutsu · 0.04t.29</small>
     <div id="lab">
       <select id="style" aria-label="Modstander">
         <option value="target">Træningsmål</option>
@@ -318,6 +318,47 @@
     <p>
       Gul er opstart, rød er aktiv tid og grå er retur. Hvert felt er 1/60 s. Hitboxes viser krop, forsvar og
       angribende lem.
+    </p>
+    <fieldset id="physics">
+      <legend>Impulsforsøg · ændringer nulstiller kampen</legend>
+      <label
+        >Rival
+        <select id="mass">
+          <option>55</option>
+          <option selected>75</option>
+          <option>110</option>
+        </select>
+        kg</label
+      >
+      <label
+        >Styrke
+        <select id="strength">
+          <option>0.8</option>
+          <option selected>1</option>
+          <option>1.3</option>
+        </select></label
+      >
+      <label
+        >Simuleret våbenmasse
+        <select id="weaponKg">
+          <option>0</option>
+          <option>1</option>
+          <option>3</option>
+        </select>
+        kg</label
+      >
+      <label
+        >Greb
+        <select id="grip">
+          <option value="1">Træ</option>
+          <option value=".65">Glat</option>
+        </select></label
+      >
+      <label><input type="checkbox" id="chakraBoost" />Chakraforstærkning</label>
+    </fieldset>
+    <p>
+      L2 eller L i luften giver seks trin til parering for 14 udholdenhed. Brug R under rystelse i luften. Det
+      kræver 18 udholdenhed og virker én gang pr. flyvetur.
     </p>
     <form method="dialog"><button>Tilbage til kampen</button></form>
   </dialog>

@@ -1,3 +1,4 @@
+import { impact, impulse } from './impact.mjs';
 // Fixed 60 Hz simulation. Timing and balance are independent of render rate.
 export const HZ = 60;
 export const moves = {};
@@ -79,6 +80,11 @@ export function fighter(id, x, z, yaw, style = 'player') {
     hits: 0,
     kx: 0,
     kz: 0,
+    mass: 75,
+    strength: 1,
+    weaponKg: 0,
+    chakraBoost: 0,
+    grip: 1,
     airHits: 0,
     recovered: false,
     history: [],
@@ -107,7 +113,7 @@ export function tick(f, input, t) {
   }
   if (!f.quiet && !f.down) f.posture = Math.max(0, f.posture - (f.guard ? 0.14 : 0.43));
   if (!f.attack && !f.dodge) f.stamina = Math.min(100, f.stamina + (f.guard ? 0.18 : 0.4));
-  if (!f.air) {
+  if (!f.air && !f.launch) {
     f.recovered = false;
     f.airHits = 0;
   }
@@ -130,6 +136,17 @@ export function tick(f, input, t) {
   f.guard = false;
   if (f.stun || f.down || f.dodge || f.m?.roll) return;
   const a = f.attack;
+  if (f.air && !a) {
+    if (block && t >= f.ready && f.stamina >= 14) {
+      f.stamina -= 14;
+      f.ready = t + 39;
+      f.parry = t + 5;
+    }
+    if (input.block && t <= f.parry) {
+      f.guard = true;
+      return;
+    }
+  }
   if ((q === 'evade' || input.block) && (!a || a.age >= a.move.cancel)) {
     if (q === 'evade' && !f.air && !f.m?.cool && f.stamina >= 12) {
       f.attack = null;
@@ -179,7 +196,16 @@ export function swept(a, b, c, d, r) {
 }
 export function contact(f, d) {
   const a = f.attack;
-  if (!a || phase(a) !== 'Aktiv' || a.hit.has(d.id) || !d.hp || d.dodge > 5) return;
+  if (
+    !a ||
+    phase(a) !== 'Aktiv' ||
+    a.hit.has(d.id) ||
+    !d.hp ||
+    d.dodge > 5 ||
+    d.down ||
+    (d.air && d.airHits >= 3)
+  )
+    return;
   const m = a.move;
   if (Math.hypot(f.x - d.x, f.z - d.z) > m.range || facing(f, d) < Math.cos((m.arc * Math.PI) / 360)) return;
   for (const s of f.shapes)
@@ -187,7 +213,13 @@ export function contact(f, d) {
       for (const b of d.shapes)
         if ((b.body || (d.guard && b.guard)) && swept(s.prev, s.now, b.prev, b.now, b.r + s.r)) {
           a.hit.add(d.id);
-          return { f, d, m, point: s.now.clone() };
+          return {
+            f,
+            d,
+            m,
+            point: s.now.clone().lerp(b.now, s.r / (s.r + b.r)),
+            speed: s.prev.distanceTo(s.now) * HZ,
+          };
         }
     }
 }
@@ -198,31 +230,31 @@ function interrupt(f, frames) {
   f.combo = 0;
   f.queue = null;
 }
-export function resolve({ f, d, m }, t) {
-  const front = facing(d, f);
-  const guarding = d.guard && front > 0.25;
-  const push = (target, src, force) => {
-    const a = Math.atan2(target.x - src.x, target.z - src.z);
-    target.kx += Math.sin(a) * force;
-    target.kz += Math.cos(a) * force;
-  };
+export function resolve(hit, t) {
+  const { f, d, m } = hit;
+  const front = facing(d, f),
+    guarding = d.guard && front > 0.25;
+  const { angle, intensity, offset, height } = impact(hit, front);
+  const scale = d.air ? [1, 0.82, 0.55, 0][Math.min(3, d.airHits)] : 1;
+  const force = Math.min(4.6, m.damage * 0.044 * intensity * scale * (guarding ? 0.29 : 1));
   if (guarding && t <= d.parry) {
     interrupt(f, 19);
+    impulse(f, angle + Math.PI, 0.38, -offset);
     d.open = t + 26;
     d.parry = -1;
     d.posture = Math.max(0, d.posture - 14);
     f.posture = Math.min(99, f.posture + 22);
     f.quiet = 50;
-    return { type: 'Parering', damage: 0, pressure: 22 };
+    return { type: 'Parering', force: 0.38, damage: 0, pressure: 22 };
   }
   const pressure =
-    m.pressure * (1 + Math.max(0, 0.6 - front) * 0.38 + (100 - d.stamina) * 0.004 + (d.sprinting ? 0.18 : 0));
+    m.pressure * scale * (guarding ? 0.8 + 0.2 * intensity : intensity) * (1 + (100 - d.stamina) * 0.004);
   const before = d.posture;
   d.posture = Math.min(100, d.posture + pressure);
   d.quiet = 55;
   const broken = d.posture >= 100;
   if (guarding) d.stamina = Math.max(0, d.stamina - m.cost * 0.6);
-  const damage = guarding ? 0 : Math.min(d.hp, m.damage);
+  const damage = guarding ? 0 : Math.min(d.hp, Math.round(m.damage * scale));
   d.hp -= damage;
   f.damage += damage;
   let type = guarding ? 'Blok' : 'Træffer';
@@ -230,23 +262,27 @@ export function resolve({ f, d, m }, t) {
     f.hits++;
     f.combo++;
     f.until = t + 53;
-    interrupt(d, m.id === 'heavy' ? 23 : 10);
-    if (m.launch || (d.air && d.airHits < 2)) {
-      d.launch = m.launch || 2.4;
+    interrupt(d, Math.round((m.launch ? 23 : 10) * scale * (0.55 + 0.45 * intensity)));
+    if (d.air || m.launch) {
       d.airHits++;
+      d.launch =
+        d.airHits >= 3 ? -2.8 : d.air ? 2.4 * scale : Math.min(6.7, m.launch * (0.9 + 0.1 * intensity));
     }
   }
-  if (broken || !d.hp) {
+  const topple = !guarding && !m.launch && !d.air && m.damage >= 20 && force > 1.83;
+  if (broken || !d.hp || topple) {
     interrupt(d, broken ? 34 : 60);
     d.posture = 35;
     d.quiet = 75;
     if (!guarding || !d.hp) {
       d.down = 52;
+      d.launch = 0;
       type = 'Fald';
     } else type = 'Guard break';
   }
-  push(d, f, guarding ? 0.25 : broken ? 3 : m.damage * 0.045);
-  return { type, damage, pressure: Math.round(Math.min(100 - before, pressure)) };
+  const applied = d.down ? Math.min(4.6, force * 1.9) : force;
+  impulse(d, angle, applied, offset * (height - 0.6));
+  return { type, damage, force: applied, pressure: Math.round(Math.min(100 - before, pressure)) };
 }
 export function advanceClock(clock, elapsed, step) {
   clock.acc += Math.max(0, Math.min(0.25, elapsed));
