@@ -48,7 +48,13 @@ export function makeAnimator(T,character){
  }
  const armPhase=((p/(2*Math.PI))%1+1)%1;
  const elbowFlex=.045+g*(.035+.065*(.5+.5*Math.sin(p-.45)))+run*.10;
- pose('lowerarm_'+side,-elbowFlex,0,0,1-Math.exp(-dt*9));
+ // Straighten the actual rest elbow geometry, not merely its rotation offset.
+ const fore= bones.get('lowerarm_'+side),hand=bones.get('hand_'+side);
+ if(fore&&hand){
+ if(!fore.straight){const along=fore.b.position.clone().normalize().applyQuaternion(fore.rest.clone().invert());const wrist=hand.b.position.clone().normalize();fore.straight=fore.rest.clone().multiply(new T.Quaternion().setFromUnitVectors(wrist,along));}
+ const axis=new T.Vector3(1,0,0).applyQuaternion(fore.b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(character.model.getWorldQuaternion(new T.Quaternion())));
+ target.copy(fore.straight).premultiply(q.setFromAxisAngle(axis,-elbowFlex));fore.b.quaternion.slerp(target,1-Math.exp(-dt*12));
+ }else pose('lowerarm_'+side,0,0,0,k);
  pose('clavicle_'+side,0,sign*g*.018*Math.sin(p-.18),sign*g*.012*Math.cos(p),k);
  pose('hand_'+side,.015+g*.035*Math.sin(p-.65),sign*.018*(1-run),sign*.015,1-Math.exp(-dt*7));
  // Finger curl follows each phalanx's actual rest direction; missing optional bones are harmless.
