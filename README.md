@@ -24,11 +24,12 @@ The data used in this project was obtained from [CMU Graphics Lab Motion Capture
 | Optagelse | Anvendelse |
 | --- | --- |
 | 002/02_01.bvh | Gangcyklus |
+| 002/02_03.bvh | Jogging, billede 48–138 efter referenceposen (0.04t.27) |
 | 009/09_01.bvh | Løb tilpasset spillets sprint |
 | 002/02_04.bvh | Hop, landing og rolig balance efter landing |
 | 016/16_41.bvh | Hældning og drejning af skuldre fra et venstresving, spejlet ved højresving |
 
-Hent disse fire filer fra spejlets `data`-mappe til én lokal mappe. Med NumPy og SciPy installeret gendanner `python tests/capture.py /sti/til/mappe` filen `capture.js`. Konverteren er specifik for disse BVH-filers ZYX-kanaler og referencepose. Den beregner ledpositioner gennem hele hierarkiet og gemmer udvalgte vinkler i radianer. Spillet bevarer GLB-modellens knoglelængder og styrer selv hastighed, retning og hopkurve. Fingre, fodkontakt på fladt underlag, vægtforskydning og ekstra knæløft er proceduremæssige.
+Hent disse fem filer fra spejlets `data`-mappe til én lokal mappe. Med NumPy og SciPy installeret gendanner `python tests/capture.py /sti/til/mappe` filen `capture.js`. Konverteren er specifik for disse BVH-filers ZYX-kanaler og referencepose. Den beregner ledpositioner gennem hele hierarkiet og gemmer udvalgte vinkler i radianer. Spillet bevarer GLB-modellens knoglelængder og styrer selv hastighed, retning og hopkurve. Fingre, fodkontakt på fladt underlag, vægtforskydning og ekstra knæløft er proceduremæssige.
 
 Kør `python tests/motion.py lab.png --lab` for en hel runde i Animation Test Lab. Kameraerne følger karakterens retning forfra, fra siden og skråt bagfra. Testen skjuler kulisserne under billedoptagelsen, så træer ikke dækker figuren. De otte kolonner viser hvile, gang, to sprintfaser, retningsskift, hop, landing og hvile.
 
@@ -38,3 +39,22 @@ Kør `node tests/balance.mjs` med Node 24 og den lokale Three.js-installation.
 Testen måler hovedets sidebevægelse og den vandrette sideafstand fra støtteanklen til et referencepunkt mellem bækken (60 %) og bryst (40 %) midt i støttefasen. Målingen gælder ligeudgang og sprint på fladt underlag og er et skøn over kropsplaceringen, ikke en fysisk beregning af massecentrum.
 
 Kør `node tests/contact.mjs` for at teste forfodens vandrette bevægelse i støttefasen ved 60 fps, knæets vinkelændring mellem billeder og fodafstanden ved vending fra hvile ved 30, 60 og 120 fps. Testen måler forfodsknoglen i udvalgte dele af gang- og løbecyklussen. Brug Animation Test Lab til at vurdere hælisæt, tåafsæt og landinger visuelt.
+
+## 0.04t.27 · bevægelse i skoven
+
+[Spil](https://teysjappe.github.io/Projekt-Shinobi/shinobi3d.html?v=04t.27) · [Terræntest fra siden](https://teysjappe.github.io/Projekt-Shinobi/shinobi3d.html?lab=course&view=side)
+
+| Handling | Tastatur | Standardcontroller |
+| --- | --- | --- |
+| Bevægelse og kamera | WASD og træk med mus | Venstre og højre stick |
+| Jog og sprint | Hold J eller Shift | Y eller L3 |
+| Fokus | Hold C og bevæg dig sidelæns, baglæns eller drej kameraet i stilstand | L2 |
+| Shinobi-sprint | Shift + F | L3 + L1 |
+| Undvig eller rul i sprint | R | B |
+| Chakra-dash | E | X |
+| Hop, ekstra hop eller afsæt fra væg | Mellemrum, slip før næste tryk | A |
+| Skift kameraskulder | V | R1 |
+
+På touch bruges knapperne på skærmen. Menuen i øverste venstre hjørne justerer skulderafstand og ekstra last. Ved start ligger bommen til venstre og træningsvæggen til højre. Sprint lige mod bommen. Hold F/L1 mod væg eller stamme for at klatre, og tilføj sprint for at løbe op. Bevæg dig parallelt tæt på væggen med chakra og sprint for at løbe langs den. Hop ud fra væggen. Jog og hop mod den næste gren for et retningsbestemt afsæt. Hold F/L1 på dammen bagved til højre. Bakken ligger bagved til venstre.
+
+Kør `node tests/mobility.mjs`, `node tests/stride.mjs` og `python tests/motion.py /tmp/terrain.png --course` fra projektroden. Testbanen nulstiller positionen mellem øvelser. Vælg kameravinkel i menuen eller med `view=front`, `side` eller `orbit`. De tidligere tests er stadig tilgængelige.

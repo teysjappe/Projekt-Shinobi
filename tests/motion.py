@@ -3,6 +3,7 @@ from pathlib import Path
 import sys, shutil
 
 lab = "--lab" in sys.argv
+course = "--course" in sys.argv
 with sync_playwright() as pw:
     b = pw.chromium.launch(
         executable_path=shutil.which("chromium"),
@@ -11,6 +12,9 @@ with sync_playwright() as pw:
     p = b.new_page(viewport={"width": 320, "height": 320})
     errors = []
     p.on("pageerror", lambda error: errors.append(error))
+    p.on(
+        "console", lambda msg: errors.append(msg.text) if msg.type == "error" else None
+    )
     p.route(
         "https://cdn.jsdelivr.net/npm/three@0.170.0/**",
         lambda r: r.fulfill(
@@ -23,7 +27,7 @@ with sync_playwright() as pw:
         lambda r: r.fulfill(
             content_type="application/javascript",
             body=Path("shinobi3d.js").read_text() + """
-window.test=()=>({imported,player,renderer,scene,camera,THREE,frame,keys,moveX,moveZ,phase,labErrors,labTime,labFrames,animateImported});
+window.test=()=>({imported,player,renderer,scene,camera,THREE,frame,keys,moveX,moveZ,phase,labErrors,labTime,labFrames,courseStage,stageTime,stats,locomotion,stages,animateImported});
 """,
         ),
     )
@@ -36,13 +40,16 @@ window.test=()=>({imported,player,renderer,scene,camera,THREE,frame,keys,moveX,m
             else r.fallback()
         ),
     )
-    p.goto("http://127.0.0.1:8173/shinobi3d.html" + ("?lab=1" if lab else ""))
+    p.goto(
+        "http://127.0.0.1:8173/shinobi3d.html"
+        + ("?lab=course&view=side" if course else "?lab=1" if lab else "")
+    )
     p.wait_for_function("window.test?.().imported", polling=100, timeout=12000)
     assert p.evaluate("typeof test().animateImported==='function'")
     print(
         p.evaluate(
             """()=>{let {imported:c,THREE:T,renderer:r,scene:s,camera:a,player:h,keys}=test();
- for(const o of s.children)if(o!==h&&!o.isLight&&!o.geometry?.isPlaneGeometry&&o.geometry?.type!=="PlaneGeometry")o.visible=false;
+ if(!location.search.includes("course"))for(const o of s.children)if(o!==h&&!o.isLight&&!o.geometry?.isPlaneGeometry&&o.geometry?.type!=="PlaneGeometry")o.visible=false;
  window.draw=r.render.bind(r);r.render=()=>{};r.shadowMap.enabled=false;
  window.step=(n)=>{while(n--)test().frame(window.time+=1000/60)};window.time=1;
  window.snap=(side)=>{a.position.copy(h.position).add(new T.Vector3(1.95*Math.sin(side),.87,1.95*Math.cos(side)).applyQuaternion(h.quaternion));a.lookAt(h.position.x,h.position.y+.88,h.position.z);draw(s,a);return r.domElement.toDataURL()};
@@ -53,6 +60,75 @@ window.test=()=>({imported,player,renderer,scene,camera,THREE,frame,keys,moveX,m
     from PIL import Image
     import io
 
+    if course:
+        times = [
+            1.8,
+            1,
+            0.95,
+            0.8,
+            0.6,
+            1,
+            0.29,
+            0.15,
+            0.13,
+            0.8,
+            0.66,
+            0.55,
+            0.72,
+            1,
+            0.78,
+            0.68,
+            0.44,
+            0.82,
+        ]
+        out = Image.new("RGB", (900, 720))
+        for i, t in enumerate(times):
+            result = p.evaluate(
+                """([i,t])=>{
+              for(let n=0;n<360;n++){
+                step(1)
+                const s=test()
+                if(s.courseStage===i&&s.stageTime>=t){
+                  draw(s.scene,s.camera)
+                  return [s.renderer.domElement.toDataURL(),s.stages[i][0],s.player.position.toArray(),s.locomotion.action,s.locomotion.climb,s.locomotion.water]
+                }
+              }
+              throw Error('missing stage '+i)
+            }""",
+                [i, t],
+            )
+            print(result[1:], flush=True)
+            _, name, position, action, climb, water = result
+            if name in ["Rul", "Undvigelse", "Dash"]:
+                assert (
+                    action
+                    == {"Rul": "roll", "Undvigelse": "dodge", "Dash": "dash"}[name]
+                )
+            if name == "Dobbelthop":
+                assert position[1] > 1.7
+            if name == "Gren":
+                assert abs(position[1] - 2.6) < 0.01
+            if name in ["Væg", "Stamme", "Vægløb"]:
+                assert climb > 0
+            if name == "Vand":
+                assert water
+            if name == "Afsæt":
+                assert position[2] > -3 and position[1] > 2
+            if name == "Bom":
+                assert position[1] > 0.74 and abs(position[2] + 3) < 0.4
+            out.paste(
+                Image.open(
+                    io.BytesIO(base64.b64decode(result[0].split(",")[1]))
+                ).resize((180, 180)),
+                (i % 5 * 180, i // 5 * 180),
+            )
+        out.save(sys.argv[1])
+        print(p.evaluate("test().stats"))
+        assert p.evaluate(
+            "test().labErrors===0 && test().stats.samples>0 && Number.isFinite(test().stats.knee)"
+        )
+        assert not errors, errors
+        sys.exit(0)
     if lab:
         out = Image.new("RGB", (1280, 600))
         previous = 0

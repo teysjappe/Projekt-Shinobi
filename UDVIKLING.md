@@ -54,8 +54,30 @@ Kør fra projektroden med Node 24, Three.js 0.170.0 og Python-miljøet i README.
 
 ## Åbne fejl, risici og licenser
 
-- Der er stadig fodglidning. IK antager fladt underlag. Mål hæl og tå mod faktisk terræn inden vertikal bevægelse.
+- Der er stadig fodglidning. IK følger træningsbakkens højde, men mangler separat hæl- og tåkontakt på kanter og vægge.
 - Våbenvisningen på Q/R2 skjules, når den importerede model er aktiv. Modellens håndfæste og kollisionsbane skal verificeres inden 3D-kamp.
 - Testene bruger emulering og udvalgte renderede billeder. Verificér fysisk iPad/Safari, mobil, controller, vibration, inputforsinkelse og faktisk billedhastighed. Et længere raid frem til værtsregistrering og kompatibilitet med ældre gemte profiler mangler automatiseret dækning.
 - GLB-filens indlejrede ophavsoplysning angiver Innerscene Corp, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). CMU-data, Bruce Hahnes konvertering og begrænsningen på videresalg er dokumenteret i README. [Three.js r170](https://github.com/mrdoob/three.js/blob/r170/LICENSE) bruger MIT-licensen. Ingen nye eksterne assets i denne revision.
 - Eksisterende prototypebetegnelser fra kendte universer skal gennemgås og erstattes med egne navne og udtryk før selvstændig lancering. Registrér kilde, ophav, tilladelse og eventuelle krediteringskrav før nye assets indføres.
+
+## 0.04t.27 · bevægelse og animation
+
+Udgangspunkt cb887c6. Første spilbare del af milepæl 4. Se README for styring og rute. Eksisterende profiler og 2D-systemer anvendes uændret.
+
+- `mobility.mjs` integrerer hastighed, afsæt og tyngde i trin på højst 1/120 sekund. Styresignaler ændrer målhastighed undervejs. Retningsbestemt assistance til grenhop justerer kun afsættet. Ved rul kan retningen ændres, men et hop kan kun afbryde nær starten eller slutningen.
+- `character-motion.js` blander jogging fra CMU 02_03 med de tidligere optagelser. Bevægelsesretning, skridtlængde, vejrtrækning, hældning, vægt og træthed korrigerer posituren. Rul, undvigelse, vertikal mobilitet og shinobi-holdning er proceduremæssige. Kropsvægt estimeres ud fra profilens mål. Last vælges manuelt. Chakra og udholdenhed er lokale i 3D og påvirker ikke gemte værdier.
+- `forest-motion.mjs` bygger banen, kontrollerer kameraretningen mod simple kollisionsformer og måler animationen. Kameraet følger spillerens bevægelse uafhængigt af rul og skridt. Træer kan stadig dække figuren tæt på en kant. Labscener starter i kendte positioner, og der måles ikke fodbevægelse hen over et sceneskift.
+- Banen bruger egen proceduregeometri. Det nye BVH-udsnit har samme kilde og vilkår som de øvrige CMU-klip. Ingen øvrige nye eksterne assets.
+
+### Testjournal
+
+| Test | Resultat i denne iteration |
+| --- | --- |
+| mobility.mjs og roll.mjs | 30, 60 og 120 simulerede fps. Kontrol af afsæt, højdefald, underlag, træthedsrelateret bevægelse med last, rul, hovedhøjde, dash, to hop, vand, væg, stamme, bom, gren og luftstyring. Desuden en isoleret kamerakollision. |
+| contact.mjs, stride.mjs og balance.mjs | Gennemsnitlig forskydning i mm pr. billede ved 60 fps i udvalgte støttevinduer. Gang 0,82, jogging 2,44, sprint 4,40, baglæns 2,50, sidelæns 1,66 og 1,58. Et sideskridt med op til 219 mm blev korrigeret med kortere skridt og højere kadence. |
+| motion.py og --lab | 2.100 simulationstrin i normal styring og 1.446 i den tidligere laboratorierunde. Nul ugyldige led i runden. |
+| motion.py --course | 18 grafiske kontrolpunkter. Første grenhop nåede ikke landingsfladen. Efter justering landede figuren i 2,60 m højde. I den blandede rute blev der registreret 530 kontaktprøver, 6,94 mm pr. billede, maksimal knæbøjning 128,8 grader og 47 tilstandsskift. |
+| platforms.py | Chromium på 844 × 390, 820 × 1180 og 1280 × 720. Touchtræk på de to første, emuleret controller, stop ved væg, fri sprint på separat bane, skulderskift, dash, synsfelt, hop og tastatur. Desuden profil, arena, duel og raid-opstart. |
+| systems.mjs | Kontrol af stickretning, tegn, våbentider, impulser og 1.024 afsluttede AI-dueller. |
+
+Målingerne er diagnostik. Kontaktvinduerne er fasebaserede, og den blandede rute indeholder vendinger og skiftende underlag. Maksimal ændring i vandret fart på ca. 367 m/s² medregner hårde sammenstød og dash. Næste trin er at adskille kollisioner fra almindelig acceleration, måle kontakt fra modellen og sikre blødere skift ved vægge. Der er endnu ingen hånd-IK mod bark eller bom, fuld væskefysik eller automatisk vejning af våben. Træningsgrene er forenklede platforme. Kontrol på fysiske enheder og komfort ved længere spil mangler.

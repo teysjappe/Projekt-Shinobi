@@ -17,7 +17,7 @@ def local(route):
         name = url[len(base) :]
         if name == "shinobi3d.js":
             source = Path(name).read_text() + """
-window.probe=()=>({imported,player,frame,renderer,moveX,moveZ,yaw,aura});
+window.resetYaw=()=>{yaw=0};window.probe=()=>({imported,player,frame,renderer,moveX,moveZ,yaw,aura,shoulder,locomotion,camera});
 """
             return route.fulfill(content_type="application/javascript", body=source)
         if name == "favicon.ico":
@@ -82,11 +82,20 @@ with sync_playwright() as pw:
             label,
             page.evaluate("""()=>{
           function check(ok,msg){if(!ok)throw Error(msg)}
+          // Approach the wall squarely, then use a clear lane for speed tests.
+          probe().player.position.set(5,0,-2)
+          pad.axes=[0,-1,0,0];pad.buttons[10].pressed=true
+          step(60)
+          check(probe().player.position.z>=-3.46&&probe().locomotion.speed===0,'wall stop')
+          pad.buttons[10].pressed=false
           for(const fps of [30,60,120]){
+            probe().player.position.set(0,0,0)
             pad.axes=[.06,.08,0,0];check(step(fps*2,fps)<.001,'drift')
             pad.axes=[.6,-.8,0,0];check(Math.abs(step(fps*2,fps)-1.55)<.001,'walk')
+            resetYaw();probe().player.position.set(0,0,6)
+            pad.axes=[0,-1,0,0]
             pad.buttons[10].pressed=true
-            check(Math.abs(step(fps*2,fps)-7)<.001,'sprint')
+            check(Math.abs(step(fps*2,fps)-7)<.001,"sprint "+fps+" "+JSON.stringify(probe().player.position))
             pad.buttons[10].pressed=false
             pad.axes=[0,0,.5,0];const yaw=probe().yaw
             pad.buttons[0].pressed=pad.buttons[4].pressed=true
@@ -96,6 +105,12 @@ with sync_playwright() as pw:
             pad.axes=[0,0,0,0];step(fps,fps)
             check(probe().player.position.y===0&&!probe().aura.visible,'landing')
           }
+          probe().player.position.set(0,0,0)
+          pad.buttons[5].pressed=true;step(35)
+          check(probe().shoulder<-.3,'shoulder swap')
+          pad.buttons[5].pressed=false;pad.buttons[2].pressed=true;step(4)
+          check(probe().locomotion.action==='dash'&&probe().camera.fov>55,'dash and FOV')
+          pad.buttons[2].pressed=false;step(90)
           navigator.getGamepads=()=>{throw new Error('denied')}
           dispatchEvent(new KeyboardEvent('keydown',{key:'w'}))
           check(Math.abs(step(120)-1.55)<.001,'keyboard fallback')

@@ -91,6 +91,7 @@ if __name__ == "__main__":
     clips = {}
     for key, take, start, end in [
         ("walk", "02_01", 130, 264),
+        ("jog", "02_03", 48, 138),
         ("run", "09_01", 0, 89),
         ("jump", "02_04", 102, 180),
         ("land", "02_04", 180, 260),
@@ -108,7 +109,7 @@ if __name__ == "__main__":
                 a[:, j + 2] -= 0.29  # toe drop in the source skeleton
                 a[:, j + 5] -= a[:, j + 5].mean()
         a = gaussian_filter1d(a, 2, axis=0)
-        if key in ["walk", "run", "idle"]:
+        if key in ["walk", "jog", "run", "idle"]:
             a -= np.linspace(-0.5, 0.5, len(a))[:, None] * (a[-1] - a[0])
         clips[key] = (
             a[np.linspace(0, len(a) - 1, 33).round().astype(int)].round(4).tolist()
