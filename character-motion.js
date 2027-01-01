@@ -391,7 +391,7 @@ export function makeAnimator(T, character) {
           base = digit === 'thumb' ? 0.08 : digit === 'index' ? 0.16 : digit === 'middle' ? 0.2 : 0.24;
         const relax = (digit === 'thumb' ? 0.006 : 0.018) * breath;
         const curl =
-          (base + run * 0.36 + elbowFlex * 0.085 - relax) * (joint === 1 ? 1 : joint === 2 ? 0.8 : 0.55);
+          (base + (motion.combat ? 0.76 : run * 0.36) + elbowFlex * 0.085 - relax) * (joint === 1 ? 1 : joint === 2 ? 0.8 : 0.55);
         target.copy(v.rest).multiply(q.setFromAxisAngle(v.curlAxis, curl));
         v.b.quaternion.slerp(target, 1 - Math.exp(-dt * (15 - joint)));
       }

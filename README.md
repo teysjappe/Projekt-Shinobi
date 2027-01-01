@@ -58,3 +58,22 @@ Kør `node tests/contact.mjs` for at teste forfodens vandrette bevægelse i stø
 På touch bruges knapperne på skærmen. Menuen i øverste venstre hjørne justerer skulderafstand og ekstra last. Ved start ligger bommen til venstre og træningsvæggen til højre. Sprint lige mod bommen. Hold F/L1 mod væg eller stamme for at klatre, og tilføj sprint for at løbe op. Bevæg dig parallelt tæt på væggen med chakra og sprint for at løbe langs den. Hop ud fra væggen. Jog og hop mod den næste gren for et retningsbestemt afsæt. Hold F/L1 på dammen bagved til højre. Bakken ligger bagved til venstre.
 
 Kør `node tests/mobility.mjs`, `node tests/stride.mjs` og `python tests/motion.py /tmp/terrain.png --course` fra projektroden. Testbanen nulstiller positionen mellem øvelser. Vælg kameravinkel i menuen eller med `view=front`, `side` eller `orbit`. De tidligere tests er stadig tilgængelige.
+
+## [Combat Test Lab · 0.04t.28](combat.html)
+
+Åbn `combat.html` på samme lokale webserver som skoven. Vælg et træningsmål, en kampstil eller to rivaler. Auto lader computeren spille begge sider. Nulstil starter samme opstilling forfra.
+
+| Handling | Gamepad | Tastatur |
+|---|---|---|
+| Bevægelse | Venstre pind | WASD |
+| Slag / opadslag | Triangle / R2 + Triangle | J / H |
+| Spark | Square | K |
+| Hop og dobbelthop | Cross | Mellemrum |
+| Undvig eller genvind kontrol i luften | Circle | R |
+| Blokér / parér | L2 | L |
+| Sprint | L3 | Shift |
+| Skift mål / slip lås | R3 | Tab |
+
+Prøv J → J → K. KÆD NU viser det åbne kombinationsvindue. FRI betyder, at du kan afbryde med forsvar på jorden. Spillet husker næste angreb eller undvigelse i op til ni simulationstrin. Efter et opadslag kan du hoppe i kædevinduet og følge med J → J. Parér lige før kontakt, slip blok og tryk slag for kontra. Ved 100 orange balancepres bryder blokeringen. Blå viser udholdenhed.
+
+Kør `node tests/combat.mjs` og `python tests/dojo.py /tmp/shinobi-dojo` med de lokale testafhængigheder. Browserprøven bruger Chromium fra PATH og gemmer billeder i den valgte mappe.
