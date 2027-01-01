@@ -46,7 +46,21 @@ export function makeAnimator(T,character){
  const axis=new T.Vector3(1,0,0).applyQuaternion(arm.b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(character.model.getWorldQuaternion(new T.Quaternion())));
  target.copy(arm.relaxed).premultiply(q.setFromAxisAngle(axis,swingAngle));arm.b.quaternion.slerp(target,k);
  }
- pose('lowerarm_'+side,-.16-g*.08-run*.14,0,0,k);
+ const armPhase=((p/(2*Math.PI))%1+1)%1;
+ const elbowFlex=.12+g*(.10+.16*Math.max(0,Math.sin(p+.35)))+run*.12;
+ pose('lowerarm_'+side,-elbowFlex,0,0,k);
+ pose('hand_'+side,.035+g*.055*Math.sin(p-.35),sign*.035*(1-run),sign*.025,k);
+ // Finger curl follows each phalanx's actual rest direction; missing optional bones are harmless.
+ for(const [name,v] of bones){
+ if(!name.toLowerCase().endsWith('_'+side))continue;
+ const match=name.toLowerCase().match(/(thumb|index|middle|ring|pinky|little)[_.]?(0?[123])/);
+ if(!match)continue;
+ const child=v.b.children.find(c=>c.isBone);if(!child||child.position.lengthSq()<1e-8)continue;
+ if(!v.curlAxis){const direction=child.position.clone().normalize();const palmNormal=v.z.clone();v.curlAxis=new T.Vector3().crossVectors(direction,palmNormal);if(v.curlAxis.lengthSq()<1e-6)v.curlAxis.copy(v.x);v.curlAxis.normalize();}
+ const digit=match[1],joint=Number(match[2]),base=digit==='thumb'?.08:digit==='index'?.16:digit==='middle'?.20:.24;
+ const curl=(base+run*.12+g*.025*Math.sin(p-.5))*(joint===1?1:joint===2?.8:.55);
+ target.copy(v.rest).multiply(q.setFromAxisAngle(v.curlAxis,curl));v.b.quaternion.slerp(target,k);
+ }
  }
  pose('pelvis',0,Math.sin(phase)*g*.04,Math.cos(phase)*g*.022,k);
  pose('spine_01',g*.025+run*.24+Math.sin(clock*2.1)*.008*(1-g),-Math.sin(phase)*g*.035,0,k);
