@@ -67,6 +67,7 @@ export function makeAnimator(T, character) {
     const foot = bones.get('foot_' + side)?.b;
     return {
       foot,
+      ball: bones.get('ball_' + side)?.b,
       links: ['calf_', 'thigh_'].map((n) => bones.get(n + side)?.b).filter(Boolean),
       anchor: null,
       height: foot
@@ -86,16 +87,21 @@ export function makeAnimator(T, character) {
     }
     character.root.updateWorldMatrix(true, true);
     const pos = f.foot.getWorldPosition(new T.Vector3());
+    const offset = f.ball ? f.ball.getWorldPosition(new T.Vector3()).sub(pos) : new T.Vector3();
+    offset.y = 0;
     if (!f.anchor || f.anchor.distanceTo(pos) > 0.24) {
       f.anchor = pos.clone();
+      f.initialOffset = offset.clone();
       f.anchor.y =
         character.root.getWorldPosition(origin).y + f.height * character.root.getWorldScale(worldScale).y;
     }
+    // Follow the planted forefoot as the ankle rolls forward.
+    const goal = f.anchor.clone().addScaledVector(offset.sub(f.initialOffset), -0.75 * (1 - runBlend));
     for (let i = 0; i < 3; i++)
       for (const link of f.links) {
         link.getWorldPosition(origin);
         v1.copy(f.foot.getWorldPosition(pos)).sub(origin);
-        v2.copy(f.anchor).sub(origin);
+        v2.copy(goal).sub(origin);
         if (v1.lengthSq() < 1e-8 || v2.lengthSq() < 1e-8) continue;
         rot.copy(link.getWorldQuaternion(rot)).invert();
         v1.applyQuaternion(rot).normalize();
@@ -116,6 +122,8 @@ export function makeAnimator(T, character) {
       i = Math.min(rows.length - 2, Math.floor(u));
     return lerp(rows[i][j], rows[i + 1][j], u - i);
   }
+  let lastSpeed,
+    drive = 0;
   let lastYaw,
     bank = 0,
     pivot = 1,
@@ -125,6 +133,10 @@ export function makeAnimator(T, character) {
   return function (dt, phase, gait, sprint, air, speed = 0, vertical = 0, landing = 0) {
     dt = Number.isFinite(dt) ? clamp(dt, 0, 0.1) : 0;
     phase = Number.isFinite(phase) ? phase : 0;
+    // Animation only. Filter acceleration so a stop settles over several frames.
+    const acceleration = (speed - (lastSpeed ?? speed)) / Math.max(dt, 0.001);
+    lastSpeed = speed;
+    drive += (clamp(acceleration / 12, -1, 1) - drive) * (1 - Math.exp(-dt * 10));
     const g = Number.isFinite(gait) ? clamp(gait, 0, 1) : 0;
     const k = 1 - Math.exp(-dt * 14),
       response = 1 - Math.exp(-dt * 38);
@@ -135,7 +147,7 @@ export function makeAnimator(T, character) {
     wasAir = air;
     const cycle = (((phase / (2 * Math.PI) + 0.035) % 1) + 1) % 1;
     const jumpTime = air ? clamp(0.5 - vertical / 10, 0, 1) : 1;
-    airBlend += ((air ? 1 : 0) - airBlend) * response;
+    airBlend += ((air ? 1 : 0) - airBlend) * (1 - Math.exp(-dt * 24));
     const land = 1 - smoothstep(recovery, 0.18, 0.65);
     const yaw = character.root.parent?.rotation.y ?? 0;
     const diff = yaw - (lastYaw ?? yaw);
@@ -143,9 +155,11 @@ export function makeAnimator(T, character) {
     const rate = Math.atan2(Math.sin(diff), Math.cos(diff)) / Math.max(0.001, dt);
     if (Math.abs(rate) > 1.2 && pivot >= 1) pivot = 0;
     pivot = Math.min(1, pivot + dt * 2.7);
-    bank += (clamp(rate * speed / 14, -1, 1) * g * (1 - airBlend) - bank) * k;
-    const lean = bank * sample(clips.turn, pivot, 0),
-      lead = bank * sample(clips.turn, pivot, 1);
+    bank += (clamp((rate * speed) / 14, -1, 1) * g * (1 - airBlend) - bank) * k;
+    // Fade the recorded pivot at both ends, preserving a small steady bank.
+    const blend = smoothstep(pivot, 0, 0.18) * (1 - smoothstep(pivot, 0.68, 1));
+    const lean = bank * lerp(-0.09, sample(clips.turn, pivot, 0), blend),
+      lead = bank * sample(clips.turn, pivot, 1) * blend;
     function channel(j) {
       const stride = lerp(sample(clips.walk, cycle, j), sample(clips.run, cycle, j), runBlend);
       const ground = lerp(sample(clips.idle, (clock / 1.56) % 1, j), stride, g);
@@ -156,9 +170,14 @@ export function makeAnimator(T, character) {
         airBlend,
       );
     }
-    recovery = Math.min(1, recovery + dt * 1.9);
-    const pitch = clamp(channel(3) * 0.65 + 0.13 * run, 0, 0.46);
-    const twist = channel(2) - channel(0) + lead * 0.65;
+    // Sample all joints at the same landing time.
+    const impulse = drive * (1 - airBlend) * (1 - land);
+    const brace = 0.052 * Math.max(0, -impulse) + 0.026 * Math.abs(bank);
+    const pitch = clamp(channel(3) * 0.65 + 0.13 * run + 0.065 * impulse, -0.035, 0.46);
+    // Let the pelvis lead the chest without adding yaw to the whole body.
+    const hipYaw = channel(0) * (0.82 + 0.06 * g) + 0.018 * bank;
+    const twist = channel(2) - hipYaw + lead * 0.65;
+    const breath = Math.sin(clock * 1.77 + 0.17 * Math.sin(clock * 0.69)) * (1 - g) * (1 - airBlend);
     // Left support occupies the first half-cycle. Lead the filtered hip
     // motion slightly to reach the stance side before toe-off.
     const load = g * (1 - airBlend) * (1 - 0.6 * land);
@@ -173,9 +192,12 @@ export function makeAnimator(T, character) {
         j = 5 + 6 * i;
       // Convert absolute segment pitch into parent-relative joint angles.
       const tuck = airBlend * Math.sin(Math.PI * jumpTime);
-      const hip = channel(j) * (1 + 0.22 * run) - 0.61 * tuck + sign * 0.22 * tuck * g;
-      const knee = clamp(channel(j + 1) - 0.2 * (1 - run) + 0.84 * tuck, 0.035, 2.25);
-      const toe = clamp(channel(j + 2) * 0.73, -0.42, 1.22);
+      const hip = -brace + channel(j) * (1 + 0.22 * run) - 0.61 * tuck + sign * 0.22 * tuck * g;
+      const knee = clamp(2 * brace + channel(j + 1) - 0.2 * (1 - run) + 0.84 * tuck, 0.035, 2.25);
+      // Settle the sole after heel strike and release the heel before toe-off.
+      const stance = (cycle + i * 0.5) % 1;
+      const flat = smoothstep(stance, 0.01, 0.12) * (1 - smoothstep(stance, 0.32, 0.46));
+      const toe = clamp(channel(j + 2) * 0.73, -0.42, 1.22) * (1 - 0.55 * flat * load * (1 - run));
       // The GLB bind pose is wide. Bring each leg under its hip before
       // locking the stance foot, keeping clearance between the knees.
       const adduction = sign * (0.035 + load * (0.084 + 0.041 * run));
@@ -232,8 +254,20 @@ export function makeAnimator(T, character) {
         target.copy(fore.straight).premultiply(q.setFromAxisAngle(axis, -elbowFlex));
         fore.b.quaternion.slerp(target, response);
       } else pose('lowerarm_' + side, 0, 0, 0, k);
-      pose('clavicle_' + side, 0, sign * 0.11 * swingAngle, sign * (0.10 * airBlend + 0.025 * run), k);
-      pose('hand_' + side, clamp(channel(j + 5) * 0.6, -0.15, 0.15), sign * 0.045, sign * 0.035, k);
+      pose(
+        'clavicle_' + side,
+        0,
+        sign * 0.11 * swingAngle,
+        sign * (0.1 * airBlend + 0.025 * run + 0.009 * breath),
+        k,
+      );
+      pose(
+        'hand_' + side,
+        clamp(channel(j + 5) * 0.6, -0.15, 0.15),
+        sign * 0.045,
+        sign * (0.035 + 0.012 * breath),
+        1 - Math.exp(-dt * 11),
+      );
       // Finger curl follows each phalanx's actual rest direction; missing optional bones are harmless.
       for (const [name, v] of bones) {
         if (!name.toLowerCase().endsWith('_' + side)) continue;
@@ -254,22 +288,25 @@ export function makeAnimator(T, character) {
         const digit = match[1],
           joint = Number(match[2]),
           base = digit === 'thumb' ? 0.08 : digit === 'index' ? 0.16 : digit === 'middle' ? 0.2 : 0.24;
-        const curl = (base + run * 0.36 + elbowFlex * 0.085) * (joint === 1 ? 1 : joint === 2 ? 0.8 : 0.55);
+        const relax = (digit === 'thumb' ? 0.006 : 0.018) * breath;
+        const curl =
+          (base + run * 0.36 + elbowFlex * 0.085 - relax) * (joint === 1 ? 1 : joint === 2 ? 0.8 : 0.55);
         target.copy(v.rest).multiply(q.setFromAxisAngle(v.curlAxis, curl));
-        v.b.quaternion.slerp(target, k);
+        v.b.quaternion.slerp(target, 1 - Math.exp(-dt * (15 - joint)));
       }
     }
-    pose('pelvis', 0, channel(0) * 0.82, pelvicRoll, k);
+    pose('pelvis', 0, hipYaw, pelvicRoll, k);
     pose('spine_01', pitch * 0.66, twist * 0.6, roll * 0.66, k);
-    pose('spine_03', pitch * 0.34 + 0.006 * Math.sin(clock * 2.1) * (1 - g), twist * 0.4, roll * 0.34, k);
+    pose('spine_03', pitch * 0.34 + 0.009 * breath, twist * 0.4, roll * 0.34, k);
     pose('neck_01', -0.38 * pitch, 0.14 * bank, -0.42 * (roll + pelvicRoll), k);
     pose('head', -0.26 * pitch, 0.12 * bank, -0.32 * (roll + pelvicRoll), k);
     for (let i = 0; i < 2; i++) {
       const t = (cycle + i * 0.5) % 1;
-      const contact = 1 - smoothstep(t, 0.34 - 0.23 * run, 0.51 - 0.31 * run);
+      const contact = 1 - smoothstep(t, 0.37 - 0.22 * run, 0.52 - 0.29 * run);
       const weight = lerp(1, contact, g) * (1 - airBlend) * (1 - 0.78 * Math.abs(bank));
-      groundFoot(feet[i], !air && landing < 0.1 && weight > 0.08, 0.65 * weight);
+      groundFoot(feet[i], !air && Math.abs(rate) < 1.2 && landing < 0.1 && weight > 0.08, 0.8 * weight);
     }
+    recovery = Math.min(1, recovery + dt * 1.9);
     // Leave a short unsupported interval between sprint contacts.
     const flight = run * T.MathUtils.smoothstep(-Math.sin(2 * phase), 0.05, 0.95);
     alignSoles(dt, Math.max(airBlend, flight));

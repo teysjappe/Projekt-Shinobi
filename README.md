@@ -34,3 +34,5 @@ Kør `python tests/motion.py lab.png --lab` for en hel runde i Animation Test La
 
 Kør `node tests/balance.mjs` med Node 24 og den lokale Three.js-installation.
 Testen måler hovedets sidebevægelse og den vandrette sideafstand fra støtteanklen til et referencepunkt mellem bækken (60 %) og bryst (40 %) midt i støttefasen. Målingen gælder ligeudgang og sprint på fladt underlag og er et skøn over kropsplaceringen, ikke en fysisk beregning af massecentrum.
+
+Kør `node tests/contact.mjs` for at teste forfodens vandrette bevægelse i støttefasen ved 60 fps, knæets vinkelændring mellem billeder og fodafstanden ved vending fra hvile ved 30, 60 og 120 fps. Testen måler forfodsknoglen i udvalgte dele af gang- og løbecyklussen. Brug Animation Test Lab til at vurdere hælisæt, tåafsæt og landinger visuelt.
