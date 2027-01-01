@@ -26,13 +26,13 @@ export function makeAnimator(T,character){
 
  const gaitKeys=[[0,-.45,.09,-.08],[.1,-.32,.27,.12],[.3,.02,.08,.05],[.5,.18,.12,-.12],[.6,.12,.65,-.25],[.73,-.22,1.05,.08],[.87,-.48,.42,.12],[1,-.45,.09,-.08]];
  function sample(p){if(p<=0||p>=1)return gaitKeys[0].slice(1);let i=1;while(i<gaitKeys.length-1&&p>gaitKeys[i][0])i++;const a=gaitKeys[i-1],b=gaitKeys[i],t=(p-a[0])/(b[0]-a[0]),u=t*t*(3-2*t);return a.slice(1).map((v,k)=>v+(b[k+1]-v)*u)}
- return function(dt,phase,gait,sprint,air,speed=0){
+ return function(dt,phase,gait,sprint,air,speed=0,vertical=0,landing=0){
  dt=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;phase=Number.isFinite(phase)?phase:0;gait=Number.isFinite(gait)?gait:0;
- const k=1-Math.exp(-Math.max(0,Math.min(.1,dt))*12),g=Math.max(0,Math.min(1,gait)),runTarget=sprint?g:0;clock+=dt;runBlend+=(runTarget-runBlend)*k;airBlend+=((air?1:0)-airBlend)*k;const run=runBlend, mix=(a,b)=>a+(b-a)*airBlend;
+ const k=1-Math.exp(-Math.max(0,Math.min(.1,dt))*12),g=Math.max(0,Math.min(1,gait)),runTarget=sprint?g:0;clock+=dt;runBlend+=(runTarget-runBlend)*k;airBlend+=((air?1:0)-airBlend)*k;const tuck=air?Math.max(0,1-Math.abs(vertical)/5):0;const jumpHip=-.28-.62*tuck,jumpKnee=.45+1.05*tuck;const run=runBlend, mix=(a,b)=>a+(b-a)*airBlend;
  for(const [i,side] of ['l','r'].entries()){
  const p=phase+i*Math.PI,a=Math.sin(p),swing=Math.max(0,-Math.cos(p)),sign=i?1:-1;
- const [hip,knee,ankle]=sample(((p/(Math.PI*2))%1+1)%1);pose('thigh_'+side,mix(g*(hip*(1-run)+a*.46*run),-.25),0,0,k);
- pose('calf_'+side,mix(g*(knee*(1-run)+(.08+.68*swing*swing)*run),.55),0,0,k);
+ const [hip,knee,ankle]=sample(((p/(Math.PI*2))%1+1)%1);pose('thigh_'+side,mix(g*(hip*(1-run)+a*.46*run),jumpHip)-landing*.24,0,0,1-Math.exp(-dt*22));
+ pose('calf_'+side,mix(g*(knee*(1-run)+(.08+.68*swing*swing)*run),jumpKnee)+landing*.48,0,0,1-Math.exp(-dt*22));
  pose('foot_'+side,mix(g*(ankle*(1-run)-.12*swing*run),-.12),0,0,k);
  // Align the upper arm's rest direction with a relaxed downward direction,
  // then add swing in the parent frame rather than twisting a lowered arm.
@@ -68,6 +68,6 @@ export function makeAnimator(T,character){
  pose('spine_03',Math.sin(clock*2.1)*.006*(1-g),-Math.sin(phase-.42)*g*.022,0,k);
  pose('neck_01',-.018*run,-Math.sin(phase-.5)*g*.012,Math.cos(phase-.4)*g*.009,k);
  pose('head',-.035*run,Math.sin(phase-.5)*g*.008,-Math.cos(phase-.4)*g*.006,k);
- for(let i=0;i<2;i++){const p=((phase/(2*Math.PI)+i*.5)%1+1)%1;groundFoot(feet[i],!air&&run<.2&&(g<.08||p<.55),.45*(1-airBlend)*(1-run));}
+ for(let i=0;i<2;i++){const p=((phase/(2*Math.PI)+i*.5)%1+1)%1;groundFoot(feet[i],!air&&landing<.1&&run<.2&&(g<.08||p<.55),.45*(1-airBlend)*(1-run));}
  }
 }
