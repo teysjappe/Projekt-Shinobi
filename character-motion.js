@@ -42,14 +42,15 @@ export function makeAnimator(T,character){
  const localDown=down.clone().applyQuaternion(arm.b.getWorldQuaternion(new T.Quaternion()).premultiply(character.model.getWorldQuaternion(new T.Quaternion()).invert()).invert());
  arm.relaxed=arm.rest.clone().multiply(new T.Quaternion().setFromUnitVectors(d,localDown));
  }
- const swingAngle=mix(-hip*g*.58*(1-run)+run*.48,.12);
+ const swingAngle=mix(-g*(.19*Math.sin(p-.32)+.025*Math.sin(2*p-.4))*(1-run)+run*.48,.12);
  const axis=new T.Vector3(1,0,0).applyQuaternion(arm.b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(character.model.getWorldQuaternion(new T.Quaternion())));
- target.copy(arm.relaxed).premultiply(q.setFromAxisAngle(axis,swingAngle));arm.b.quaternion.slerp(target,k);
+ target.copy(arm.relaxed).premultiply(q.setFromAxisAngle(axis,swingAngle));arm.b.quaternion.slerp(target,1-Math.exp(-dt*8));
  }
  const armPhase=((p/(2*Math.PI))%1+1)%1;
- const elbowFlex=.12+g*(.10+.16*Math.max(0,Math.sin(p+.35)))+run*.12;
- pose('lowerarm_'+side,-elbowFlex,0,0,k);
- pose('hand_'+side,.035+g*.055*Math.sin(p-.35),sign*.035*(1-run),sign*.025,k);
+ const elbowFlex=.045+g*(.035+.065*(.5+.5*Math.sin(p-.45)))+run*.10;
+ pose('lowerarm_'+side,-elbowFlex,0,0,1-Math.exp(-dt*9));
+ pose('clavicle_'+side,0,sign*g*.018*Math.sin(p-.18),sign*g*.012*Math.cos(p),k);
+ pose('hand_'+side,.015+g*.035*Math.sin(p-.65),sign*.018*(1-run),sign*.015,1-Math.exp(-dt*7));
  // Finger curl follows each phalanx's actual rest direction; missing optional bones are harmless.
  for(const [name,v] of bones){
  if(!name.toLowerCase().endsWith('_'+side))continue;
@@ -62,9 +63,11 @@ export function makeAnimator(T,character){
  target.copy(v.rest).multiply(q.setFromAxisAngle(v.curlAxis,curl));v.b.quaternion.slerp(target,k);
  }
  }
- pose('pelvis',0,Math.sin(phase)*g*.04,Math.cos(phase)*g*.022,k);
- pose('spine_01',g*.025+run*.24+Math.sin(clock*2.1)*.008*(1-g),-Math.sin(phase)*g*.035,0,k);
- pose('spine_03',Math.sin(clock*2.1)*.006*(1-g),-Math.sin(phase)*g*.02,0,k);
+ pose('pelvis',0,Math.sin(phase-.12)*g*.045,Math.cos(phase-.12)*g*.025,k);
+ pose('spine_01',g*.025+run*.24+Math.sin(clock*2.1)*.008*(1-g),-Math.sin(phase-.28)*g*.045,-Math.cos(phase-.2)*g*.012,k);
+ pose('spine_03',Math.sin(clock*2.1)*.006*(1-g),-Math.sin(phase-.42)*g*.022,0,k);
+ pose('neck_01',-.018*run,-Math.sin(phase-.5)*g*.012,Math.cos(phase-.4)*g*.009,k);
+ pose('head',-.035*run,Math.sin(phase-.5)*g*.008,-Math.cos(phase-.4)*g*.006,k);
  for(let i=0;i<2;i++){const p=((phase/(2*Math.PI)+i*.5)%1+1)%1;groundFoot(feet[i],!air&&run<.2&&(g<.08||p<.55),.45*(1-airBlend)*(1-run));}
  }
 }
