@@ -176,7 +176,7 @@ if(!lab){jog=keys.has('j');dash=keys.has('e');focus=keys.has('c');}
 const pos={x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y};
 const m=locomotion;
 advance(m,pos,{x:x*Math.cos(yaw)+z*Math.sin(yaw),z:-x*Math.sin(yaw)+z*Math.cos(yaw),
- heading:yaw+Math.PI,sprint,jump,focus,chakra,jog,evade,dash,
+ heading:combatMode&&forestTarget?.hp>0?Math.atan2(forestTarget.x-pos.x,forestTarget.z-pos.z):yaw+Math.PI,sprint,jump,focus:focus||!!(combatMode&&forestTarget?.hp>0),chakra,jog,evade,dash,
  mass:player.scale.x*player.scale.y+Number(gear.value)/75,height:player.scale.y},obstacles,dt);
 player.position.set(pos.x,pos.y,pos.z);player.rotation.y=pos.yaw;
 phase=m.phase;moveX=m.vx;moveZ=m.vz;landing=m.landing;
@@ -192,7 +192,7 @@ if(!meter.hidden)meter.textContent='Chakra '+Math.round(m.energy)+' · Udholdenh
 blade.visible=keys.has('q')||!!pad?.buttons[7]?.pressed;guard.visible=blade.visible;aura.visible=chakra||m.action==='dash';aura.rotation.y+=dt*2;for(let i=0;i<aura.children.length;i++)aura.children[i].scale.setScalar(1+.12*Math.sin(t*.006+i));waterTime.value=t*.001;windTime.value=t*.001;motes.rotation.y+=dt*.025;const cycle=.5+.5*Math.sin(t*.000035),wet=weather==='rain'?1:weather==='clear'?0:THREE.MathUtils.smoothstep(cycle,.72,.95);sun.position.set(8+Math.sin(t*.00002)*5,15,5+Math.cos(t*.00002)*3);sun.intensity=2.7-wet*1.65;rim.intensity=.65-wet*.3;scene.fog.density=.023+wet*.026;rain.visible=wet>.08;rain.material.opacity=wet*.38;if(rain.visible){rain.position.set(player.position.x,0,player.position.z);for(let i=0;i<rainPos.length;i+=6){rainPos[i]-=dt*1.6;rainPos[i+1]-=dt*12;if(rainPos[i+1]<0){rainPos[i+1]+=15;rainPos[i]=(rand()-.5)*36}rainPos[i+3]=rainPos[i]+.08;rainPos[i+4]=rainPos[i+1]+.45}rainGeo.attributes.position.needsUpdate=true}ground.material.roughness=.85-wet*.35;for(let i=0;i<scarfJoints.length;i++)scarfJoints[i].rotation.x+=(.10+Math.min(1,mag)*.22+Math.sin(t*.006-i*.65)*.09-scarfJoints[i].rotation.x)*(1-Math.exp(-dt*9));gait+=(m.gait-gait)*(1-Math.exp(-dt*12));for(let i=0;i<2;i++){let a=Math.sin(phase+i*Math.PI)*gait*(sprint?.85:.55),air=m.air;let targets=[air?-.35:a,air?.85:Math.min(1.35,Math.max(0,-a)*1.25),air?.45:-a,air?-.65:-.18-Math.abs(a)*.7];let joints=[legs[i].upper,legs[i].lower,arms[i].upper,arms[i].lower];for(let k=0;k<4;k++)joints[k].rotation.x+=(targets[k]-joints[k].rotation.x)*(1-Math.exp(-dt*18));arms[i].upper.rotation.z=(i?1:-1)*.12}
 const fastMove=THREE.MathUtils.smoothstep(m.speed,1.55,7);
 const view=lab?params.get('view'):null;
-const orbit=yaw+(view==='front'?Math.PI:view==='side'?(stage==='Gren'||stage==='Stamme'||stage==='Vægløb'?-Math.PI/2:Math.PI/2):view==='orbit'?labTime*.65:0);
+const orbit=(combatMode&&forestTarget?.hp>0?Math.atan2(pos.x-forestTarget.x,pos.z-forestTarget.z):yaw)+(view==='front'?Math.PI:view==='side'?(stage==='Gren'||stage==='Stamme'||stage==='Vægløb'?-Math.PI/2:Math.PI/2):view==='orbit'?labTime*.65:0);
 camDistance+=((3.8+.65*fastMove)-camDistance)*(1-Math.exp(-dt*5));
 shoulder+=(Number(shoulderInput.value)-shoulder)*(1-Math.exp(-dt*8));
 const sin=Math.sin(orbit),cos=Math.cos(orbit);
@@ -221,7 +221,7 @@ if(imported){
  f.pose();if(combatMode&&d){tick(d,{},combatStep);d.pose();}
  const hit=combatMode&&d?contact(f,d):null;if(hit){const e=resolve(hit,combatStep);document.getElementById('combatStatus').textContent=e.type+' · '+e.damage+' skade';}
  }
- document.getElementById('combatStatus').textContent=(combatMode&&d?'Kamp · mål HP '+Math.round(d.hp):'R3: træningsmål')+' · stamina '+Math.round(f.stamina)+(f.attack?' · '+f.attack.move.id:'');
+ document.getElementById('combatStatus').textContent=(combatMode&&d?'Lock-on · mål HP '+Math.round(d.hp):'R3: træningsmål')+' · stamina '+Math.round(f.stamina)+(f.attack?' · '+f.attack.move.id:'');
  }else{
  document.getElementById('combatStatus').textContent='R3: start træningskamp';
  animateImported?.(dt,phase,gait,sprint,m.air,m.speed,m.vy,landing,{...m,sealActive:flickActive&&flickSequence.length>0,seal:flickSequence.at(-1)});
