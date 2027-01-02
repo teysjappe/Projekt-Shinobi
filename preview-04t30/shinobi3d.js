@@ -1,3 +1,5 @@
+import {rig as combatRig} from './forest-combat-rig.mjs';
+import {tick,contact,resolve} from './combat.mjs';
 import {advance,createMotion,floor} from './mobility.mjs';
 import {buildCourse,clipCamera,measure,clearSight} from './forest-motion.mjs';
 import {connectedPad, stick as readStick} from './controller.mjs';
@@ -25,7 +27,7 @@ function limb(x,y,len,m){
 const legs=[limb(-.115,.79,.375,pants),limb(.115,.79,.375,pants)],arms=[limb(-.245,1.30,.285,cloth),limb(.245,1.30,.285,cloth)];
 player.scale.set((profile?.build||1)*(female?.86:1),(profile?.height||1)*(female?.94:1),(profile?.build||1)*(female?.91:1));detail(skin,'skin',.003,.65);detail(hair,'hair',.009,.48);const dark=detail(mat(0x202a32),'leather',.012,.72),metal=mat(0xa8b5bd);metal.metalness=.72;metal.roughness=.28;const trim=toon(0x4c5550);for(let side of [-1,1]){let collar=mesh(new THREE.BoxGeometry(.075,.23,.055),trim,player,side*.075,1.30,.135);collar.rotation.z=side*.45;let pouch=mesh(new THREE.BoxGeometry(.15,.19,.11),dark,player,side*.20,.86,-.12);pouch.rotation.z=side*.12;for(let i=0;i<4;i++){let wrap=mesh(new THREE.CylinderGeometry(.083,.083,.025,16),trim,arms[side===1?1:0].lower,0,-.12-i*.032,0);wrap.rotation.z=.08}}const seam=mesh(new THREE.BoxGeometry(.018,.39,.018),dark,player,0,1.10,.158);mesh(new THREE.CylinderGeometry(.184,.184,.072,24),dark,player,0,1.735,0);mesh(new THREE.BoxGeometry(.23,.062,.025),metal,player,0,1.735,.181);const white=toon(0xf3eee2),iris=toon(profile?.eye||0x36434a);for(let x of [-.075,.075]){let eye=mesh(new THREE.SphereGeometry(.028,16,10),white,player,x*.85,1.62,.139);eye.scale.set(1.15,.62,.48);let pupil=mesh(new THREE.SphereGeometry(.019,12,8),iris,player,x*.85,1.62,.151);pupil.scale.z=.4;let brow=mesh(new THREE.BoxGeometry(.073,.012,.014),dark,player,x*.85,1.65,.145);brow.rotation.z=Math.sign(x)*.13}mesh(new THREE.BoxGeometry(.40,.075,.27),dark,player,0,.89,0);for(let i=0;i<2;i++){mesh(new THREE.BoxGeometry(.115,.085,.23),dark,legs[i].lower,0,-.365,.045);const hand=mesh(new THREE.SphereGeometry(1,16,12),skin,arms[i].lower,0,-.325,0);hand.scale.set(.043,.075,.028)}const aura=new THREE.Group();player.add(aura);const glow=new THREE.MeshBasicMaterial({color:0x55dfff,transparent:true,opacity:.65,depthWrite:false});for(let i=0;i<3;i++){let ring=mesh(new THREE.TorusGeometry(.48+i*.13,.018,6,40),glow,aura,0,.12+i*.35,0);ring.rotation.x=Math.PI/2;ring.castShadow=false}aura.visible=false;const particles=new THREE.BufferGeometry(),positions=new Float32Array(180*3);for(let i=0;i<180;i++){positions[i*3]=Math.sin(i*12.7)*25;positions[i*3+1]=.5+(i%17)*.37;positions[i*3+2]=Math.cos(i*8.3)*25}particles.setAttribute('position',new THREE.BufferAttribute(positions,3));const motes=new THREE.Points(particles,new THREE.PointsMaterial({color:0xffe6a1,size:.045,transparent:true,opacity:.65}));scene.add(motes);const scarf=new THREE.Group();scarf.position.set(0,1.43,-.11);player.add(scarf);const scarfMat=toon(0x30332d);let tail=scarf;const scarfJoints=[];for(let i=0;i<5;i++){let joint=new THREE.Group();joint.position.y=i?-.13:0;tail.add(joint);mesh(new THREE.BoxGeometry(.13-i*.012,.145,.025),scarfMat,joint,0,-.065,0);scarfJoints.push(joint);tail=joint}const blade=mesh(new THREE.BoxGeometry(.045,.65,.085),metal,arms[1].lower,0,-.55,.02);const guard=mesh(new THREE.BoxGeometry(.13,.035,.13),dark,arms[1].lower,0,-.25,.02);guard.visible=false;blade.visible=false;const keys=new Set();let touchX=0,touchZ=0;const stick=document.getElementById('joystick'),knob=document.getElementById('knob');let stickId=null;function stickMove(e){const b=stick.getBoundingClientRect(),x=(e.clientX-b.left-b.width/2)/(b.width*.36),z=(e.clientY-b.top-b.height/2)/(b.height*.36),m=Math.max(1,Math.hypot(x,z));touchX=x/m;touchZ=z/m;knob.style.transform='translate('+touchX*38+'px,'+touchZ*38+'px)'}function stickEnd(){stickId=null;touchX=touchZ=0;knob.style.transform='translate(0,0)'}if(stick){stick.onpointerdown=e=>{if(stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e)};stick.onpointermove=e=>{if(e.pointerId===stickId)stickMove(e)};stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId===stickId)stickEnd()}}let yaw=0,pitch=.35,drag=null,phase=0;addEventListener('keydown',e=>{if(['w','a','s','d',' ','shift','f','q','j','c','e','r'].includes(e.key.toLowerCase())){keys.add(e.key.toLowerCase());e.preventDefault()}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{keys.clear();if(stick)stickEnd();drag=null});document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.key)});renderer.domElement.onpointerdown=e=>{drag=[e.clientX,e.clientY];renderer.domElement.setPointerCapture(e.pointerId)};renderer.domElement.onpointermove=e=>{if(drag&&!flickActive){yaw-=(e.clientX-drag[0])*.005;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-drag[1])*.004,.12,.8);drag=[e.clientX,e.clientY]}};renderer.domElement.onpointerup=renderer.domElement.onpointercancel=()=>drag=null;addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 // Local GLB preview; no upload or external transfer required.
-let imported=null,animateImported=null;const legacy=player.children.filter(o=>o!==aura);
+let imported=null,animateImported=null,forestFighter=null,forestTarget=null,combatMode=false,combatToggle=false,combatClock=0,combatStep=0;const legacy=player.children.filter(o=>o!==aura);
 async function installCharacter(url){
  const label=document.getElementById('assetStatus');label.textContent='Indlæser anatomisk model…';
  try{const [{GLTFLoader},{loadCharacter}]=await Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js'),import('./character-engine.js')]);const next=await loadCharacter(THREE,new GLTFLoader(),url,1.75);
@@ -34,6 +36,15 @@ async function installCharacter(url){
  }catch(err){label.textContent='Model kunne ikke indlæses: '+err.message;console.error(err)}
 }
 installCharacter('./human-base-rigged.glb');
+async function prepareTarget(){
+ try{
+ const [{GLTFLoader},{loadCharacter}]=await Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js'),import('./character-engine.js')]);
+ const c=await loadCharacter(THREE,new GLTFLoader(),'./human-base-rigged.glb',1.75);
+ forestTarget=combatRig(THREE,c,1,0,0,Math.PI,'target',true);
+ forestTarget.root.visible=false;scene.add(forestTarget.root);
+ }catch(e){console.warn('Forest combat target unavailable',e);}
+}
+prepareTarget();
 
 const clearLeaves=clearSight(THREE,[...leafMats,buildCourse(THREE,scene,mesh,wood,stone,obstacles)]);
 const ripple=mesh(new THREE.RingGeometry(.94,1,48),new THREE.MeshBasicMaterial({color:0xb6f4f4,transparent:true,opacity:.5,depthWrite:false}),scene,0,.068,0);
@@ -147,6 +158,20 @@ if(lab){
 }
 let mag=Math.hypot(x,z);
 if(mag>1){x/=mag;z/=mag;mag=1}
+const toggleCombat=!lab&&!!pad?.buttons[11]?.pressed;
+if(toggleCombat&&!combatToggle&&imported&&forestTarget){
+ combatMode=!combatMode;
+ if(combatMode){
+  forestFighter=combatRig(THREE,imported,0,player.position.x,player.position.z,player.rotation.y,'player',true);
+  scene.add(forestFighter.root);forestFighter.m=locomotion;
+  const a=player.rotation.y;forestTarget.x=player.position.x+Math.sin(a)*1.6;forestTarget.z=player.position.z+Math.cos(a)*1.6;
+  forestTarget.y=floor(forestTarget.x,forestTarget.z,10,true);forestTarget.yaw=a+Math.PI;forestTarget.hp=100;forestTarget.down=0;forestTarget.stun=0;forestTarget.root.visible=true;forestTarget.pose();
+ }else{
+  player.add(imported.root);scene.remove(forestFighter.root);forestFighter=null;forestTarget.root.visible=false;
+ }
+}
+combatToggle=toggleCombat;
+if(combatMode&&!flickActive){jog=false;dash=false;focus=false;}
 const pos={x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y};
 const m=locomotion;
 advance(m,pos,{x:x*Math.cos(yaw)+z*Math.sin(yaw),z:-x*Math.sin(yaw)+z*Math.cos(yaw),
@@ -184,7 +209,22 @@ camFov+=((55+6*fastMove)-camFov)*(1-Math.exp(-dt*4));
 if(Math.abs(camera.fov-camFov)>.05){camera.fov=camFov;camera.updateProjectionMatrix()}
 if(imported){
  blade.visible=false;guard.visible=false;
+ if(combatMode&&forestFighter&&forestTarget){
+ const f=forestFighter,d=forestTarget;
+ f.x=pos.x;f.y=pos.y;f.z=pos.z;f.yaw=pos.yaw;f.air=m.air;f.speed=m.speed;f.sprinting=sprint;
+ m.sealActive=flickActive&&flickSequence.length>0;m.seal=flickSequence.at(-1);
+ combatClock+=dt;
+ while(combatClock>=1/60){
+ combatClock-=1/60;combatStep++;
+ tick(f,{punch:!flickActive&&!!pad?.buttons[3]?.pressed,kick:!flickActive&&!!pad?.buttons[2]?.pressed,heavy:!flickActive&&!!pad?.buttons[7]?.pressed&&!!pad?.buttons[3]?.pressed,block:!flickActive&&!!pad?.buttons[6]?.pressed,evade,jump,sprint},combatStep);
+ tick(d,{},combatStep);f.pose();d.pose();
+ const hit=contact(f,d);if(hit){const e=resolve(hit,combatStep);document.getElementById('combatStatus').textContent=e.type+' · '+e.damage+' skade';}
+ }
+ document.getElementById('combatStatus').textContent='Kamp · mål HP '+Math.round(d.hp)+' · stamina '+Math.round(f.stamina)+(f.attack?' · '+f.attack.move.id:'');
+ }else{
+ document.getElementById('combatStatus').textContent='R3: start træningskamp';
  animateImported?.(dt,phase,gait,sprint,m.air,m.speed,m.vy,landing,{...m,sealActive:flickActive&&flickSequence.length>0,seal:flickSequence.at(-1)});
+ }
  if(lab){
   metrics??=measure(THREE,imported.model);
   stats=metrics(m,dt,courseStage);
