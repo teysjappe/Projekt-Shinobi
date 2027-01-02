@@ -445,7 +445,7 @@ export function makeAnimator(T, character) {
           const l1=shoulder.distanceTo(fore.getWorldPosition(new T.Vector3()));
           const l2=fore.getWorldPosition(new T.Vector3()).distanceTo(hand.getWorldPosition(new T.Vector3()));
           const lateral=shoulder.clone().sub(center).applyQuaternion(frame.clone().invert()).x>=0?1:-1;
-          const goal=center.clone().add(new T.Vector3(lateral*(.035+.018*raise),-.08+asym*.12,.19+raise*.06).multiplyScalar(scale).applyQuaternion(frame));
+          const goal=center.clone().add(new T.Vector3(lateral*(.035+.018*raise),.14+asym*.08,.25+raise*.05).multiplyScalar(scale).applyQuaternion(frame));
           const dir=goal.clone().sub(shoulder);
           const d=T.MathUtils.clamp(dir.length(),Math.abs(l1-l2)+.001,(l1+l2)*.94);
           dir.normalize();
@@ -458,7 +458,7 @@ export function makeAnimator(T, character) {
           aimLink(arm,fore,elbow,blend);
           aimLink(fore,hand,wrist,blend);
         }
-        pose('hand_'+side,.12+sign*asym,sign*.35,sign*.12,blend);
+        pose('hand_'+side,-.55+sign*asym,sign*.65,sign*.22,blend);
         for(const [name,v] of bones){
           if(!name.endsWith('_'+side)||!v.curlAxis)continue;
           target.copy(v.rest).multiply(q.setFromAxisAngle(v.curlAxis,curl));
