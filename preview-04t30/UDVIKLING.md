@@ -117,3 +117,6 @@ Genbruger gestures.js Recognizer med rå højre stick-akser. R1 holder kameraets
 
 ### 0.04t.31 r1 · håndtegn
 Otte foreløbige procedurebaserede arm-, håndleds- og fingerstillinger koblet til seneste flick. Overlay dæmpes ved slip og under rul/klatring. Ben og fysik uændret. Kræver anatomisk rig; ingen præcis håndkontakt/IK eller Jutsu endnu. Visuel test, hurtige kombinationer og regressionstest afventer. Preview-mappen beholdes for eksisterende testlinks.
+
+### 0.04t.32 r1 · første Jutsu-test
+Præcis sekvens 0,4 (op,ned) ved slip af R1 affyrer en visuel ildkugle i karakterens lokale +Z-retning. Bruger midlertidigt eksisterende mobility.energy (15), 650 ms cooldown, 12 m/s og 1,8 s levetid. Ingen skade, terrænkollision eller særskilt chakrapulje endnu. Retning, browser, controller og regressionstest afventer.
