@@ -159,19 +159,20 @@ if(lab){
 let mag=Math.hypot(x,z);
 if(mag>1){x/=mag;z/=mag;mag=1}
 const toggleCombat=!lab&&!!pad?.buttons[11]?.pressed;
-if(toggleCombat&&!combatToggle&&imported&&forestTarget){
+if(!lab&&imported&&!forestFighter){
+ forestFighter=combatRig(THREE,imported,0,player.position.x,player.position.z,player.rotation.y,'player',true);
+ scene.add(forestFighter.root);forestFighter.m=locomotion;
+}
+if(toggleCombat&&!combatToggle&&forestTarget){
  combatMode=!combatMode;
  if(combatMode){
-  forestFighter=combatRig(THREE,imported,0,player.position.x,player.position.z,player.rotation.y,'player',true);
-  scene.add(forestFighter.root);forestFighter.m=locomotion;
-  const a=player.rotation.y;forestTarget.x=player.position.x+Math.sin(a)*1.6;forestTarget.z=player.position.z+Math.cos(a)*1.6;
-  forestTarget.y=floor(forestTarget.x,forestTarget.z,10,true);forestTarget.yaw=a+Math.PI;forestTarget.hp=100;forestTarget.down=0;forestTarget.stun=0;forestTarget.root.visible=true;forestTarget.pose();
- }else{
-  player.add(imported.root);scene.remove(forestFighter.root);forestFighter=null;forestTarget.root.visible=false;
- }
+ const a=player.rotation.y;forestTarget.x=player.position.x+Math.sin(a)*1.6;forestTarget.z=player.position.z+Math.cos(a)*1.6;
+ forestTarget.y=floor(forestTarget.x,forestTarget.z,10,true);forestTarget.yaw=a+Math.PI;forestTarget.hp=100;forestTarget.down=0;forestTarget.stun=0;forestTarget.root.visible=true;forestTarget.pose();
+ }else forestTarget.root.visible=false;
 }
 combatToggle=toggleCombat;
-if(combatMode&&!flickActive){jog=false;dash=false;focus=false;}
+// Face buttons and left trigger always use combat actions; mobility remains on keyboard/touch.
+if(!lab){jog=keys.has('j');dash=keys.has('e');focus=keys.has('c');}
 const pos={x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y};
 const m=locomotion;
 advance(m,pos,{x:x*Math.cos(yaw)+z*Math.sin(yaw),z:-x*Math.sin(yaw)+z*Math.cos(yaw),
@@ -209,7 +210,7 @@ camFov+=((55+6*fastMove)-camFov)*(1-Math.exp(-dt*4));
 if(Math.abs(camera.fov-camFov)>.05){camera.fov=camFov;camera.updateProjectionMatrix()}
 if(imported){
  blade.visible=false;guard.visible=false;
- if(combatMode&&forestFighter&&forestTarget){
+ if(forestFighter){
  const f=forestFighter,d=forestTarget;
  f.x=pos.x;f.y=pos.y;f.z=pos.z;f.yaw=pos.yaw;f.air=m.air;f.speed=m.speed;f.sprinting=sprint;
  m.sealActive=flickActive&&flickSequence.length>0;m.seal=flickSequence.at(-1);
@@ -217,10 +218,10 @@ if(imported){
  while(combatClock>=1/60){
  combatClock-=1/60;combatStep++;
  tick(f,{punch:!flickActive&&!!pad?.buttons[3]?.pressed,kick:!flickActive&&!!pad?.buttons[2]?.pressed,heavy:!flickActive&&!!pad?.buttons[7]?.pressed&&!!pad?.buttons[3]?.pressed,block:!flickActive&&!!pad?.buttons[6]?.pressed,evade,jump,sprint},combatStep);
- tick(d,{},combatStep);f.pose();d.pose();
- const hit=contact(f,d);if(hit){const e=resolve(hit,combatStep);document.getElementById('combatStatus').textContent=e.type+' · '+e.damage+' skade';}
+ f.pose();if(combatMode&&d){tick(d,{},combatStep);d.pose();}
+ const hit=combatMode&&d?contact(f,d):null;if(hit){const e=resolve(hit,combatStep);document.getElementById('combatStatus').textContent=e.type+' · '+e.damage+' skade';}
  }
- document.getElementById('combatStatus').textContent='Kamp · mål HP '+Math.round(d.hp)+' · stamina '+Math.round(f.stamina)+(f.attack?' · '+f.attack.move.id:'');
+ document.getElementById('combatStatus').textContent=(combatMode&&d?'Kamp · mål HP '+Math.round(d.hp):'R3: træningsmål')+' · stamina '+Math.round(f.stamina)+(f.attack?' · '+f.attack.move.id:'');
  }else{
  document.getElementById('combatStatus').textContent='R3: start træningskamp';
  animateImported?.(dt,phase,gait,sprint,m.air,m.speed,m.vy,landing,{...m,sealActive:flickActive&&flickSequence.length>0,seal:flickSequence.at(-1)});
