@@ -111,3 +111,6 @@ Målet er at gøre afstand, aflæsning af bevægelser og timing afgørende i en 
 
 ### Kameraindstillinger · preview
 Skulderafstand flyttet til Kamera og grafik, gemmes lokalt. V/R1 fjernet som skulderskift; R1 reserveret til håndtegn, endnu ikke implementeret i 3D. Kun preview ændret. Browser- og controllerprøver afventer.
+
+### R1 håndtegn · preview revision 5
+Genbruger gestures.js Recognizer med rå højre stick-akser. R1 holder kameraets stickstyring tilbage, neutral position kræves ved start, højst 16 tegn per sekvens, slip viser resultat. Venstre stick og øvrige knapper uændret. Afbrydes ved blur, skjult side eller controllerskift. Ingen Jutsu, chakraomkostning eller håndanimation endnu. Test manuelt alle otte retninger, gentagne tegn via neutral, kamera efter slip, bevægelse under R1 og frakobling. Browser og fysisk controller ikke testet.
