@@ -420,17 +420,43 @@ export function makeAnimator(T, character) {
     sealBlend += ((motion.sealActive&&!progress&&!climb?1:0)-sealBlend)*(1-Math.exp(-dt*18));
     if(sealBlend>0.001){
       const [raise,asym,curl]=sealPoses[sealIndex];
-      const blend=sealBlend*(1-Math.exp(-dt*26));
+      const blend=sealBlend;
+      const chest=bones.get('spine_03')?.b||bones.get('spine_02')?.b;
+      // Analytic two-link arm IK: wrist target near chest, elbows outward and down.
+      function aimLink(b,child,goal,weight){
+        b.updateWorldMatrix(true,true);
+        const from=child.getWorldPosition(new T.Vector3()).sub(b.getWorldPosition(new T.Vector3())).normalize();
+        const to=goal.clone().sub(b.getWorldPosition(new T.Vector3())).normalize();
+        const world=b.getWorldQuaternion(new T.Quaternion());
+        const desired=new T.Quaternion().setFromUnitVectors(from,to).multiply(world);
+        desired.premultiply(b.parent.getWorldQuaternion(new T.Quaternion()).invert());
+        b.quaternion.slerp(desired,weight);
+        b.updateWorldMatrix(true,true);
+      }
       for(const side of ['l','r']){
         const sign=side==='l'?-1:1;
-        const arm=bones.get('upperarm_'+side), fore=bones.get('lowerarm_'+side);
-        if(arm?.relaxed){
-          target.copy(arm.relaxed).multiply(q.setFromAxisAngle(arm.x,-raise-sign*asym)).multiply(q.setFromAxisAngle(arm.z,-sign*.38));
-          arm.b.quaternion.slerp(target,blend);
-        }
-        if(fore?.straight){
-          target.copy(fore.straight).multiply(q.setFromAxisAngle(fore.x,-1.45-sign*asym));
-          fore.b.quaternion.slerp(target,blend);
+        const arm=bones.get('upperarm_'+side)?.b, fore=bones.get('lowerarm_'+side)?.b, hand=bones.get('hand_'+side)?.b;
+        if(chest&&arm&&fore&&hand){
+          character.model.updateWorldMatrix(true,true);
+          const frame=character.model.getWorldQuaternion(new T.Quaternion());
+          const scale=character.model.getWorldScale(new T.Vector3()).y;
+          const shoulder=arm.getWorldPosition(new T.Vector3());
+          const center=chest.getWorldPosition(new T.Vector3());
+          const l1=shoulder.distanceTo(fore.getWorldPosition(new T.Vector3()));
+          const l2=fore.getWorldPosition(new T.Vector3()).distanceTo(hand.getWorldPosition(new T.Vector3()));
+          const lateral=shoulder.clone().sub(center).applyQuaternion(frame.clone().invert()).x>=0?1:-1;
+          const goal=center.clone().add(new T.Vector3(lateral*(.035+.018*raise),-.08+asym*.12,.19+raise*.06).multiplyScalar(scale).applyQuaternion(frame));
+          const dir=goal.clone().sub(shoulder);
+          const d=T.MathUtils.clamp(dir.length(),Math.abs(l1-l2)+.001,(l1+l2)*.94);
+          dir.normalize();
+          const wrist=shoulder.clone().addScaledVector(dir,d);
+          const along=(l1*l1-l2*l2+d*d)/(2*d);
+          const bend=Math.sqrt(Math.max(0,l1*l1-along*along));
+          const pole=new T.Vector3(lateral*.85,-1,-.15).applyQuaternion(frame);
+          pole.addScaledVector(dir,-pole.dot(dir)).normalize();
+          const elbow=shoulder.clone().addScaledVector(dir,along).addScaledVector(pole,bend);
+          aimLink(arm,fore,elbow,blend);
+          aimLink(fore,hand,wrist,blend);
         }
         pose('hand_'+side,.12+sign*asym,sign*.35,sign*.12,blend);
         for(const [name,v] of bones){
