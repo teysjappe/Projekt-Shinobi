@@ -163,8 +163,9 @@ export function makeAnimator(T, character) {
     const k = 1 - Math.exp(-dt * 14),
       response = 1 - Math.exp(-dt * 38);
     clock += dt;
+    // Mutually exclusive gait targets keep the clip blend convex during transitions.
     runBlend += ((sprint ? 1 : 0) - runBlend) * k;
-    jogBlend += ((motion.jog ? 1 : 0) - jogBlend) * k;
+    jogBlend += ((!sprint && motion.jog ? 1 : 0) - jogBlend) * k;
     flow += ((motion.shinobi ? g : 0) - flow) * k;
     crouch += ((motion.action === 'dodge' ? 0.16 : motion.action === 'dash' ? 0.13 : 0) - crouch) * response;
     const rollTuck = Math.sin(Math.PI * progress) ** 2;
@@ -190,8 +191,9 @@ export function makeAnimator(T, character) {
       lead = bank * sample(clips.turn, pivot, 1) * blend;
     function channel(j) {
       const stride =
-        lerp(sample(clips.walk, cycle, j), sample(clips.run, cycle, j), runBlend) +
-        jogBlend * (sample(clips.jog, cycle, j) - sample(clips.walk, cycle, j));
+        sample(clips.walk, cycle, j) * Math.max(0, 1 - runBlend - jogBlend) +
+        sample(clips.run, cycle, j) * runBlend +
+        sample(clips.jog, cycle, j) * jogBlend;
       const ground = lerp(sample(clips.idle, (clock / 1.56) % 1, j), stride, g);
       const landingPose = sample(clips.land, recovery, j);
       return lerp(
