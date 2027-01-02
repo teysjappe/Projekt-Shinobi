@@ -64,7 +64,14 @@ const [moveHorizontal, moveVertical] = readStick(pad?.axes, 0);
 const [lookHorizontal, lookVertical] = readStick(pad?.axes, 2);
 let x = +keys.has('d') - keys.has('a') + moveHorizontal + touchX;
 let z = +keys.has('s') - keys.has('w') + moveVertical + touchZ;
-const castingInput=!lab&&!!pad?.buttons[5]?.pressed;
+const flickButton=Number(document.getElementById('flickButton').value);
+const button=pad?.buttons[flickButton];
+const castingInput=!lab&&!!(button&&(button.pressed||button.value>0.5));
+const diagnostic=document.getElementById('padDiagnostic');
+if(diagnostic.offsetParent!==null){
+ const pressed=Array.from(pad?.buttons??[]).map((b,i)=>b.pressed||b.value>0.5?i:null).filter(i=>i!==null);
+ diagnostic.textContent=pad?'Controller: '+pad.id+' | mapping: '+(pad.mapping||'ukendt')+' | aktive knapper: '+(pressed.join(', ')||'ingen')+' | håndtegn: '+(castingInput?'aktiv':'inaktiv'):'Ingen controller registreret';
+}
 if(flickActive&&(!pad||pad.index!==flickPad)){cancelFlick();}
 if(castingInput){
  if(!flickActive){flickActive=true;flickPad=pad.index;flickSequence=[];flickRecognizer.reset();flickReady=false;}
