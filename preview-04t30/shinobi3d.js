@@ -29,7 +29,7 @@ let imported=null,animateImported=null;const legacy=player.children.filter(o=>o!
 async function installCharacter(url){
  const label=document.getElementById('assetStatus');label.textContent='Indlæser anatomisk model…';
  try{const [{GLTFLoader},{loadCharacter}]=await Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js'),import('./character-engine.js')]);const next=await loadCharacter(THREE,new GLTFLoader(),url,1.75);
- const {styleCharacter}=await import('./character-appearance.js?v=04t.10');styleCharacter(THREE,next,profile);const {makeAnimator}=await import('./character-motion.js?v=04t.27&rev=2');let animator=null;try{animator=makeAnimator(THREE,next)}catch(err){console.warn('Rig animation unavailable',err)}
+ const {styleCharacter}=await import('./character-appearance.js?v=04t.10');styleCharacter(THREE,next,profile);const {makeAnimator}=await import('./character-motion.js?v=04t.31&rev=1');let animator=null;try{animator=makeAnimator(THREE,next)}catch(err){console.warn('Rig animation unavailable',err)}
  if(imported)player.remove(imported.root);for(const o of legacy)o.visible=false;player.add(next.root);imported=next;animateImported=animator;label.textContent='Anatomisk model · '+next.info.bones.length+' knogler'+(animator?' · animation':' · statisk rig');
  }catch(err){label.textContent='Model kunne ikke indlæses: '+err.message;console.error(err)}
 }
@@ -159,7 +159,7 @@ camFov+=((55+6*fastMove)-camFov)*(1-Math.exp(-dt*4));
 if(Math.abs(camera.fov-camFov)>.05){camera.fov=camFov;camera.updateProjectionMatrix()}
 if(imported){
  blade.visible=false;guard.visible=false;
- animateImported?.(dt,phase,gait,sprint,m.air,m.speed,m.vy,landing,m);
+ animateImported?.(dt,phase,gait,sprint,m.air,m.speed,m.vy,landing,{...m,sealActive:flickActive&&flickSequence.length>0,seal:flickSequence.at(-1)});
  if(lab){
   metrics??=measure(THREE,imported.model);
   stats=metrics(m,dt,courseStage);
