@@ -139,6 +139,8 @@ export function makeAnimator(T, character) {
     recovery = 1,
     wasAir = false;
   const baseX = character.model.position.x;
+  let sealBlend=0, sealIndex=0;
+  const sealPoses=[[.34,.12,.25],[.48,.24,.45],[.62,.08,.15],[.40,-.18,.55],[.24,.05,.70],[.52,-.25,.30],[.66,-.08,.48],[.38,.22,.12]];
   return function (dt, phase, gait, sprint, air, speed = 0, vertical = 0, landing = 0, motion = {}) {
     const {
       side: lateral = 0,
@@ -412,6 +414,31 @@ export function makeAnimator(T, character) {
         !air && !progress && !motion.action && Math.abs(rate) < 1.2 && landing < 0.1 && weight > 0.08,
         0.8 * weight,
       );
+    }
+    // Upper-body gesture overlay; locomotion and foot contacts remain independent.
+    if(Number.isInteger(motion.seal)&&motion.seal>=0&&motion.seal<8)sealIndex=motion.seal;
+    sealBlend += ((motion.sealActive&&!progress&&!climb?1:0)-sealBlend)*(1-Math.exp(-dt*18));
+    if(sealBlend>0.001){
+      const [raise,asym,curl]=sealPoses[sealIndex];
+      const blend=sealBlend*(1-Math.exp(-dt*26));
+      for(const side of ['l','r']){
+        const sign=side==='l'?-1:1;
+        const arm=bones.get('upperarm_'+side), fore=bones.get('lowerarm_'+side);
+        if(arm?.relaxed){
+          target.copy(arm.relaxed).multiply(q.setFromAxisAngle(arm.x,-raise-sign*asym)).multiply(q.setFromAxisAngle(arm.z,-sign*.38));
+          arm.b.quaternion.slerp(target,blend);
+        }
+        if(fore?.straight){
+          target.copy(fore.straight).multiply(q.setFromAxisAngle(fore.x,-1.45-sign*asym));
+          fore.b.quaternion.slerp(target,blend);
+        }
+        pose('hand_'+side,.12+sign*asym,sign*.35,sign*.12,blend);
+        for(const [name,v] of bones){
+          if(!name.endsWith('_'+side)||!v.curlAxis)continue;
+          target.copy(v.rest).multiply(q.setFromAxisAngle(v.curlAxis,curl));
+          v.b.quaternion.slerp(target,blend);
+        }
+      }
     }
     recovery = Math.min(1, recovery + dt * 1.9);
     // Leave a short unsupported interval between sprint contacts.
