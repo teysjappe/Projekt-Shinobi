@@ -108,3 +108,6 @@ Målet er at gøre afstand, aflæsning af bevægelser og timing afgørende i en 
 - Retter blanding af gang, jogging og sprint i `character-motion.js`. Sprint har prioritet ved samtidige signaler. Begge vægte dæmpes med eksisterende tidsafhængige faktor; gang bruger restvægten. Det undgår ekstrapolation af ledvinkler ved overlappende signaler.
 - Ingen ændringer i styring, hastighed, fysik, parkour, kampregler eller assets.
 - Kontrol: matematisk gennemgang af vægtene; browser- og regressionstest er endnu ikke kørt. Kør `node tests/stride.mjs`, `node tests/contact.mjs`, `node tests/balance.mjs`, `node tests/roll.mjs`, `node tests/combat.mjs` og `python tests/motion.py /tmp/motion.png --course`. Kontrollér især skift mellem jog og sprint samt samtidig input ved 30, 60 og 120 fps. Visuel forbedring er ikke verificeret. Kandidaten må ikke flettes før regressionstest.
+
+### Kameraindstillinger · preview
+Skulderafstand flyttet til Kamera og grafik, gemmes lokalt. V/R1 fjernet som skulderskift; R1 reserveret til håndtegn, endnu ikke implementeret i 3D. Kun preview ændret. Browser- og controllerprøver afventer.
