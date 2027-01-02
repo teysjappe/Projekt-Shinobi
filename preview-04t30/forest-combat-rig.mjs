@@ -1,5 +1,5 @@
 import { boundaries } from './impact.mjs';
-import { makeAnimator } from './character-motion.js?v=04t.28';
+import { makeAnimator } from './character-motion.js?v=04t.33&rev=3';
 import { advance, createMotion } from './mobility.mjs';
 import { fighter, tick, contact, resolve, HZ } from './combat.mjs';
 
@@ -103,7 +103,7 @@ export function rig(T, c, id, x, z, yaw, style, forest = false) {
     saved.clear();
     root.position.set(f.x, f.y, f.z);
     root.rotation.y = f.yaw;
-    animate(1 / HZ, m.phase, m.gait, f.sprinting, m.air, m.speed, m.vy, m.landing, m);
+    animate(1 / HZ, f.m.phase, f.m.gait, f.sprinting, f.m.air, f.m.speed, f.m.vy, f.m.landing, f.m);
     const a = f.attack,
       u = a?.move,
       t = a?.age ?? 0;
@@ -121,7 +121,7 @@ export function rig(T, c, id, x, z, yaw, style, forest = false) {
     const kick = u?.limb.startsWith('foot');
     const side = u?.limb.endsWith('l') ? 1 : -1;
     const twist = side * (load * 0.22 - ext * (kick ? 0.52 : 0.47));
-    if (!m.roll && (!forest || f.attack || f.guard || f.stun || f.down)) {
+    if (!f.m.roll && (!forest || f.attack || f.guard || f.stun || f.down)) {
       rotate(
         b.spine_01,
         Q().setFromEuler(
