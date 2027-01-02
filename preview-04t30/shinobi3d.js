@@ -56,6 +56,31 @@ const aimPoint=new THREE.Vector3(),cameraTarget=new THREE.Vector3(),lookTarget=n
 const flickOutput=document.getElementById('flickStatus');
 const flickArrows=['↑','↗','→','↘','↓','↙','←','↖'];
 let flickActive=false,flickReady=false,flickSequence=[],flickPad=null;
+const fireballs=[];
+const fireGeometry=new THREE.SphereGeometry(.24,16,12);
+const fireMaterial=new THREE.MeshBasicMaterial({color:0xffa020});
+const fireHaloMaterial=new THREE.MeshBasicMaterial({color:0xff4910,transparent:true,opacity:.35,depthWrite:false});
+let lastFire=-Infinity;
+function castTestFire(t){
+ if(t-lastFire<650)return 'Ildkugle: vent et øjeblik';
+ if(locomotion.energy<15)return 'Ikke nok chakraenergi';
+ locomotion.energy-=15;lastFire=t;
+ const direction=new THREE.Vector3(0,0,1).applyQuaternion(player.quaternion).normalize();
+ const orb=new THREE.Group();
+ orb.add(new THREE.Mesh(fireGeometry,fireMaterial));
+ const halo=new THREE.Mesh(fireGeometry,fireHaloMaterial);halo.scale.setScalar(1.7);orb.add(halo);
+ orb.position.copy(player.position).addScaledVector(direction,.85);orb.position.y+=1.35;
+ scene.add(orb);fireballs.push({orb,direction,age:0});
+ return 'Ildkugle! −15 chakraenergi';
+}
+function updateFireballs(dt){
+ for(let i=fireballs.length-1;i>=0;i--){
+  const f=fireballs[i];f.age+=dt;f.orb.position.addScaledVector(f.direction,12*dt);
+  f.orb.children[1].scale.setScalar(1.7+.18*Math.sin(f.age*35));
+  if(f.age>=1.8){scene.remove(f.orb);fireballs.splice(i,1);}
+ }
+}
+
 function cancelFlick(){flickActive=false;flickReady=false;flickSequence=[];flickRecognizer.reset();flickOutput.textContent='';}
 addEventListener('blur',cancelFlick);
 function frame(t){if(document.hidden){cancelFlick();last=0;stamp=t;count=0;requestAnimationFrame(frame);return}let dt=last?Math.max(0,Math.min(.1,(t-last)/1000)):0;last=t;
@@ -84,7 +109,7 @@ if(castingInput){
  flickOutput.textContent='Håndtegn: '+(flickSequence.map(n=>flickArrows[n]).join(' ')||'før pinden til midten, og flick');
 }else if(flickActive){
  flickActive=false;flickRecognizer.reset();
- flickOutput.textContent=flickSequence.length?'Registreret: '+flickSequence.map(n=>flickArrows[n]).join(' '):'Ingen håndtegn';
+ flickOutput.textContent=flickSequence.length===2&&flickSequence[0]===0&&flickSequence[1]===4?castTestFire(t):flickSequence.length?'Ukendt kombination: '+flickSequence.map(n=>flickArrows[n]).join(' '):'Ingen håndtegn';
 }else{
  yaw -= lookHorizontal * dt * 2;
  pitch = THREE.MathUtils.clamp(pitch + lookVertical * dt, .12, .8);
@@ -170,4 +195,4 @@ if(lab){labFrames++;if(imported){imported.model.traverse(o=>{if(o.isBone&&(!Numb
  if(courseLab)label.textContent=stage+' · '+labFrames+' frames · '+labErrors+' ugyldige led';
  label.textContent+=' · Glid '+(1000*stats.slip/Math.max(1,stats.samples)).toFixed(1)+' mm/billede · Knæ '+stats.knee.toFixed(0)+'° · Maks. acceleration '+stats.peakAcceleration.toFixed(1)+' m/s² · '+stats.changes+' skift';
 }
-renderer.render(scene,camera);count++;if(t-stamp>1000){const fps=Math.round(count*1000/(t-stamp));if(fps<42){slow++;fast=0}else if(fps>57){fast++;slow=0}else{slow=fast=0}if(slow>=3&&quality>.75){quality=Math.max(.75,quality-.15);renderer.setPixelRatio(Math.min(devicePixelRatio,quality));slow=0}if(fast>=8&&quality<(mobile?1:1.5)){quality=Math.min(mobile?1:1.5,quality+.1);renderer.setPixelRatio(Math.min(devicePixelRatio,quality));fast=0}status.textContent=(profile?.name||(female?'Kvindelig shinobi':'Mandlig shinobi'))+' · '+Math.round(count*1000/(t-stamp))+' FPS · '+renderer.info.render.calls+' draw calls';stamp=t;count=0}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+updateFireballs(dt);renderer.render(scene,camera);count++;if(t-stamp>1000){const fps=Math.round(count*1000/(t-stamp));if(fps<42){slow++;fast=0}else if(fps>57){fast++;slow=0}else{slow=fast=0}if(slow>=3&&quality>.75){quality=Math.max(.75,quality-.15);renderer.setPixelRatio(Math.min(devicePixelRatio,quality));slow=0}if(fast>=8&&quality<(mobile?1:1.5)){quality=Math.min(mobile?1:1.5,quality+.1);renderer.setPixelRatio(Math.min(devicePixelRatio,quality));fast=0}status.textContent=(profile?.name||(female?'Kvindelig shinobi':'Mandlig shinobi'))+' · '+Math.round(count*1000/(t-stamp))+' FPS · '+renderer.info.render.calls+' draw calls';stamp=t;count=0}requestAnimationFrame(frame)}requestAnimationFrame(frame);
